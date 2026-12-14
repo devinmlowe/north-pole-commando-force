@@ -64,3 +64,46 @@ not re-roll, but returning to the title and pressing start does.
 - Credits/"the studio" in any cutscene text
 - HUD bug / build string if present
 - Any in-world poster, marquee, or "publisher" mention
+
+---
+
+# The studio-name gag — "Rankin/Bass" near-miss (REQUIRED, Devin directive 2026-12-14)
+
+**Rule (Devin, 2026-12-14):** the randomized near-miss method applies to the
+"Rankin/Bass" name **wherever it might exist in-world**. The in-world producer
+behind the toy line — the thing that stamps "RANKIN/BASS TOYS" on the blister
+cards, © lines, credits, posters, and the announcer tag — is a **randomized
+near-miss of "Rankin/Bass"**, re-rolled with the developer name at every game
+entry, and it must **never render the exact real string** "Rankin/Bass" as the
+in-world studio.
+
+Same philosophy, different word-shape:
+
+```js
+const RANK_FIRST  = ['Rankin', 'Rankin', 'Rankin', 'Rankle', 'Ranken', 'Rancin', 'Raskin', 'Ramkin', 'Wrankin'];
+const RANK_SECOND = ['Bass', 'Bass', 'Bass', 'Bazz', 'Blass', 'Buss', 'Bost', 'Basse'];
+const RANK_NEVER  = ['rankin/bass']; // the one pair it must never land on
+
+studioName = pick(RANK_FIRST) + '/' + pick(RANK_SECOND); // e.g. "Rankle/Bass", "Rankin/Bazz", "Rancin/Blass"
+```
+
+Mostly it keeps "Rankin" and misses "Bass" (or vice versa) so the joke reads
+instantly on a toy card; occasionally it misses both.
+
+## Where the rolled studio name is used
+
+- Toy-card branding: "From `<STUDIO>` Toys!"
+- In-world © lines: "©1984 `<STUDIO>` PRODUCTIONS — MADE IN THE NORTH POLE"
+- Credits and any in-world poster/marquee/billing block
+- The "Rankin/Bass-style" **descriptive** references in this repo's real-world
+  prose (SPEC, README) are fine as-is — they describe the real tradition and
+  are not the in-world brand.
+
+## Pre-rendered media: one frozen roll
+
+Re-rolling is a runtime trick, so pre-rendered artifacts can't participate —
+each pre-rendered take freezes one roll, era-style, as if it were *the*
+recording from 1984. The theme music announcer line (music vox) is recorded as
+**"From Rankle/Bass Toys!"** — that spelling is permanent for the recording.
+If the vox is ever re-recorded, keep "Rankle/Bass" unless Devin says otherwise;
+any *new* pre-rendered artifact rolls once at creation time and freezes.

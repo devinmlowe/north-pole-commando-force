@@ -27,7 +27,9 @@ Rankin/Bass stop-motion holiday characters dropped into a gritty 1980s
 action-movie world. The game presents itself as the NES/Super Nintendo
 Entertainment System (SNES)-era licensed tie-in
 to the fictional **"NORTH POLE COMMANDO FORCE"** toy line from
-"Rankin/Bass Toys" — blister-card menus, "$4.99", "AGES 4 AND UP",
+"<studio> Toys" — a randomized near-miss of "Rankin/Bass" that re-rolls every
+game entry and never renders the real string (see §5 + `docs/brand-gag.md`) —
+blister-card menus, "$4.99", "AGES 4 AND UP",
 "BATTERIES NOT INCLUDED", "EACH SOLD SEPARATELY", "©1984" everywhere. The joke
 is played completely straight.
 
@@ -151,12 +153,18 @@ browser, exactly one file opened from disk or served statically.
   bursting the fort gates, a hand pressing Rudolph's nose button, the squad
   charging, product beauty shot.
 
-## 5. The developer-name gag (REQUIRED)
+## 5. The name gags (REQUIRED — both roll per game entry)
 
-Reuse the **Dustin Simulator "Bonchmade" gag** in concept: the publisher/developer
-credit changes spelling **every time the player enters the game**, and every
-surface that mentions the studio (splash screen, title screen, credits, HUD
-bug, "©(brand)" lines) uses whatever spelling was rolled for that session.
+**Two randomized near-miss gags, both from Devin directives:**
+
+1. **The developer name ("Bonchmade" family)** — the publisher/developer credit
+   changes spelling **every time the player enters the game**, and every surface
+   that mentions the studio (splash screen, title screen, credits, HUD bug,
+   "©(brand)" lines) uses whatever spelling was rolled for that session.
+2. **The in-world producer ("Rankin/Bass" family)** — the toy line's studio
+   ("RANKIN/BASS TOYS" on cards, © lines, posters, the announcer tag) is a
+   randomized near-miss of "Rankin/Bass" from the same generator philosophy,
+   rolled with the developer name, and **never the exact real string** in-world.
 
 Reproduce the same variation family, not a new one. From the original
 `brand.js`:
