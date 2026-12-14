@@ -54,8 +54,9 @@ const PAL = {
 
 /* =====================================================================
    2. BRAND GAG  (docs/brand-gag.md — lists are verbatim, do not "fix")
-   The studio name is re-spelled on every game entry. Every surface that
-   names the studio reads brand.name / brand.first for the current roll.
+   Two names are re-spelled on every game entry: the developer
+   (Brand.current.name / .first) and the toy line's in-world producer
+   (Brand.current.studio). Every surface reads the current roll.
    ===================================================================== */
 const Brand = (() => {
   const ONSET   = ['B', 'B', 'B', 'B', 'Bl', 'Bl', 'Br', 'Bw'];
@@ -70,9 +71,23 @@ const Brand = (() => {
                     'presents (quality since Tuesday)'];
   const NEVER   = ['benchmade']; // the one spelling it must never land on
 
+  // The in-world producer of the toy line: a near-miss of a famous studio's
+  // name, rolled with the developer name, never the real string.
+  const RANK_FIRST  = ['Rankin', 'Rankin', 'Rankin', 'Rankle', 'Ranken', 'Rancin', 'Raskin', 'Ramkin', 'Wrankin'];
+  const RANK_SECOND = ['Bass', 'Bass', 'Bass', 'Bazz', 'Blass', 'Buss', 'Bost', 'Basse'];
+  const RANK_NEVER  = ['rankin/bass']; // the one pair it must never land on
+
   const rnd = Math.random;
   const pick = list => list[Math.floor(rnd() * list.length)];
   const lettersOnly = s => s.toLowerCase().replace(/[^a-z]/g, '');
+
+  function rollStudio(pickIndex) { // pickIndex(n, attempt) -> 0..n-1
+    for (let attempt = 0; ; attempt++) {
+      const studio = RANK_FIRST[pickIndex(RANK_FIRST.length, attempt)] + '/' + RANK_SECOND[pickIndex(RANK_SECOND.length, attempt + 101)];
+      if (!RANK_NEVER.includes(studio.toLowerCase())) return studio;
+    }
+  }
+  const randomIndex = n => Math.floor(rnd() * n);
 
   function roll() {
     let first, second;
@@ -85,7 +100,10 @@ const Brand = (() => {
     if (r < 0.20) name = first + ' ' + second[0].toUpperCase() + second.slice(1);
     else if (r < 0.36) name = (first + second).toLowerCase();
     else name = first + second;
-    return { name, first: first.toLowerCase(), accent: pick(ACCENTS), presents: pick(PRESENTS), pinned: false };
+    return {
+      name, first: first.toLowerCase(), accent: pick(ACCENTS), presents: pick(PRESENTS),
+      studio: rollStudio(randomIndex), pinned: false,
+    };
   }
 
   // ?brand=Whatever pins the spelling. Asking for the real knife company's
@@ -111,7 +129,8 @@ const Brand = (() => {
     const m = word.indexOf('m', 1); // a rat says the first word up to its "m"
     return {
       name, first: m > 0 ? word.slice(0, m) : word,
-      accent: ACCENTS[h % ACCENTS.length], presents: PRESENTS[(h >>> 8) % PRESENTS.length], pinned: true,
+      accent: ACCENTS[h % ACCENTS.length], presents: PRESENTS[(h >>> 8) % PRESENTS.length],
+      studio: rollStudio((n, attempt) => (hash(name.toLowerCase() + '#' + attempt)) % n), pinned: true,
     };
   }
 
@@ -488,6 +507,8 @@ const rect = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h
    ===================================================================== */
 const YEAR = 1984;
 const copyrightLine = () => '© ' + YEAR + ' ' + Brand.current.name + ' — MADE IN THE NORTH POLE';
+const studioLine = () => '©' + YEAR + ' ' + Brand.current.studio.toUpperCase() + ' PRODUCTIONS';
+const toyLine = () => 'FROM ' + Brand.current.studio.toUpperCase() + ' TOYS! EACH SOLD SEPARATELY.';
 
 let scene = null, sceneTime = 0, totalSteps = 0;
 function go(next) { scene = next; sceneTime = 0; if (scene.enter) scene.enter(); }
@@ -570,8 +591,9 @@ const Scenes = {
       text('SAVING CHRISTMAS BY ANY FORCE', W / 2, 100, { align: 'center', color: PAL.ui[1], shadow: PAL.ice[2] });
       if ((sceneTime >> 5) & 1) text('PRESS START', W / 2, 136, { align: 'center', color: PAL.fire[6], shadow: PAL.fire[2] });
       text('1 PLAYER', W / 2, 152, { align: 'center', color: PAL.ui[2] });
-      text(copyrightLine(), W / 2, 206, { align: 'center', pitch: 6, color: PAL.ice[2] });
-      text('EACH SOLD SEPARATELY', W / 2, 215, { align: 'center', pitch: 6, color: PAL.ice[5] });
+      text(toyLine(), W / 2, 198, { align: 'center', pitch: 6, color: PAL.ice[5] });
+      text(studioLine(), W / 2, 207, { align: 'center', pitch: 6, color: PAL.ice[2] });
+      text(copyrightLine(), W / 2, 216, { align: 'center', pitch: 6, color: PAL.ice[2] });
     },
   },
 
