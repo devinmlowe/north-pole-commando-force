@@ -18,6 +18,7 @@ mkdir -p build
   lilypond -s -I .. ../npcf-cuts.ly
 )
 python3 tools/midi2notes.py
+python3 tools/vox_export.py
 if [ -f "$SF2" ]; then
   fluidsynth -ni -q -g 0.5 -r 48000 -F build/npcf-theme-band.raw.wav "$SF2" build/npcf-theme.midi
   # Normalise, add a short tail, then encode the shareable AAC copy.

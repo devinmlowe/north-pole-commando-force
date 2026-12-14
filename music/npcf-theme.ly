@@ -60,3 +60,20 @@ theme = \jingle \structFull
   \articulate \theme
   \midi { }
 }
+
+%% Vocal line alone, exact written durations plus lyric events: the input for
+%% singing synthesizers (see tools/vox_export.py).
+\book {
+  \bookOutputName "npcf-vox"
+  \score {
+    <<
+      \new Staff \with { midiInstrument = "choir aahs" } {
+        \keyTime << { \tempo 4 = 144 } \new Voice = "voxOnly" {
+          \voxIntro \voxVerseOne \voxChant \voxVerseTwo \voxChantShout \voxBreak \voxAnnouncer \voxTag
+        } >>
+      }
+      \new Lyrics \lyricsto "voxOnly" { \lyrVerseOne \lyrChant \lyrVerseTwo \lyrChantTwo \lyrTag }
+    >>
+    \midi { }
+  }
+}
