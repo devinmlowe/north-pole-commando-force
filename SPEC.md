@@ -61,6 +61,31 @@ browser, exactly one file opened from disk or served statically.
   organized enough that a human can find the sprite tables, the audio sequencer,
   the level data, and the brand gag without a search party.
 
+**Milestone 2 decisions (2026-12-14, engine skeleton):**
+
+- **Screen:** 320×224 back buffer (the Mega Drive's H40 mode, 40×28 tiles of
+  8×8), integer-scaled to the window. Colors are 9-bit (3 bits per channel) in
+  four named palettes of 15 colors.
+- **Loop:** fixed 60 Hz simulation steps decoupled from display refresh, at most
+  5 catch-up steps per frame. Input is sampled once per step; a tap shorter than
+  one step still registers.
+- **Controls:** arrows/WASD move · Z/J fire · X/K/Space jump · C/L knife ·
+  Enter start · Esc back · M mute. Standard-mapping gamepads work too.
+- **Audio engine:** one sequencer scheduling against the Web Audio clock. FM
+  channels are two-operator FM voices standing in for the YM2612's four
+  operators; PSG channels are square waves with 4-bit volume; noise is a 16-bit
+  LFSR; FM6 plays one synthesized 8-bit, 11 kHz drum sample at a time. Starting a
+  cut replaces the one playing, as era sound drivers did.
+- **Embedded music:** `music/tools/embed_notes.py` (run by `music/build.sh`)
+  copies the note JSON into `index.html` between the `NPCF-NOTES` markers. This
+  is a developer convenience, not a build step: the committed `index.html` runs
+  as-is.
+- **Scene flow:** power-on card (browsers need a key press before audio) →
+  brand splash → title → game. The brand rolls at page load and again on every
+  press of START at the title. A `?brand=` pin survives re-rolls; its accent,
+  "presents" phrase and rat word are derived from an FNV-1a hash of the name.
+- The game scene is an engine test card until milestone 3 replaces it.
+
 ## 3. Gameplay
 
 - **Genre (hybrid, per Devin 2026-12-14):** **side-scrolling run-and-gun stages**

@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORTH POLE! COMMANDO FORCE</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas {
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    background: #000; cursor: pointer; outline: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="screen" width="320" height="224" tabindex="0"></canvas>
+<script>
+'use strict';
+/* =====================================================================
+   NORTH POLE! COMMANDO FORCE
+   One file. No build step, no libraries, no network. See SPEC.md.
+
+   Sections (search for the banner):
+     1. CONFIG + PALETTES
+     2. BRAND GAG
+     3. INPUT
+     4. AUDIO  (note data, chip voices, sequencer)
+     5. VIDEO  (screen, font, text)
+     6. SCENES
+     7. MAIN LOOP
+   ===================================================================== */
+
+/* =====================================================================
+   1. CONFIG + PALETTES
+   Screen is the Mega Drive's H40 mode: 320x224, 40x28 tiles of 8x8.
+   Colors are 9-bit (3 bits per channel) like the VDP; four palettes of
+   15 colors + transparent. Entries are 'rgb' digits 0-7.
+   ===================================================================== */
+const W = 320, H = 224, TILE = 8;
+const STEP_HZ = 60, STEP_MS = 1000 / STEP_HZ, MAX_STEPS_PER_FRAME = 5;
+
+const rgb9 = d => '#' + [0, 1, 2].map(i => (+d[i] * 36).toString(16).padStart(2, '0')).join('');
+const snap9 = hex => rgb9([1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) / 36)).join(''));
+const palette = digits => [null].concat(digits.split(' ').map(rgb9));
+
+const PAL = {
+  //            1   2   3   4   5   6   7   8   9   10  11  12  13  14  15
+  ice:  palette('000 012 023 124 235 346 467 577 777 013 135 024 556 667 776'), // world: night, snow, pines
+  hero: palette('000 300 500 700 742 430 320 210 777 555 333 242 131 764 111'), // hero: reds, hide, olive
+  fire: palette('000 200 400 620 740 760 774 777 530 310 444 666 111 222 333'), // explosions, gold logo
+  ui:   palette('777 555 333 111 700 070 007 770 077 707 740 047 420 252 000'), // HUD + text
+};
+
+/* =====================================================================
+   2. BRAND GAG  (docs/brand-gag.md — lists are verbatim, do not "fix")
+   The studio name is re-spelled on every game entry. Every surface that
+   names the studio reads brand.name / brand.first for the current roll.
+   ===================================================================== */
+const Brand = (() => {
+  const ONSET   = ['B', 'B', 'B', 'B', 'Bl', 'Bl', 'Br', 'Bw'];
+  const V1      = ['o', 'o', 'o', 'e', 'e', 'a', 'u', 'i', 'oo', 'ou'];
+  const CODA    = ['nch', 'nch', 'nch', 'nch', 'nk', 'nk', 'nsh', 'mch', 'ntch', 'lch'];
+  const TAIL    = ['aid', 'aid', 'ade', 'ate', 'ate', 'ayd', 'ant', 'aint', 'onk', 'onk',
+                   'unk', 'ode', 'ood', 'ead', 'eed', 'ald', 'oid', 'ake', 'ait', 'ond',
+                   'aide', 'ump'];
+  const ACCENTS = ['#e0607a', '#e0607a', '#3fb7c8', '#e8a020', '#7fc050'];
+  const PRESENTS = ['presents', 'presents', 'presents', 'regrets to present',
+                    'presents, apparently', 'is proud to have been involved in',
+                    'presents (quality since Tuesday)'];
+  const NEVER   = ['benchmade']; // the one spelling it must never land on
+
+  const rnd = Math.random;
+  const pick = list => list[Math.floor(rnd() * list.length)];
+  const lettersOnly = s => s.toLowerCase().replace(/[^a-z]/g, '');
+
+  function roll() {
+    let first, second;
+    do {
+      first = pick(ONSET) + pick(V1) + pick(CODA);
+      second = 'm' + pick(TAIL);
+    } while (NEVER.includes((first + second).toLowerCase()));
+    const r = rnd();
+    let name;
+    if (r < 0.20) name = first + ' ' + second[0].toUpperCase() + second.slice(1);
+    else if (r < 0.36) name = (first + second).toLowerCase();
+    else name = first + second;
+    return { name, first: first.toLowerCase(), accent: pick(ACCENTS), presents: pick(PRESENTS), pinned: false };
+  }
+
+  // ?brand=Whatever pins the spelling. Asking for the real knife company's
+  // name silently gets today's roll instead.
+  function pinnedName() {
+    let raw = null;
+    try { raw = new URLSearchParams(location.search).get('brand'); } catch (e) { /* file:// quirks */ }
+    if (!raw) return null;
+    const clean = raw.replace(/[^A-Za-z '-]/g, '').slice(0, 24).trim();
+    if (!clean || !lettersOnly(clean) || NEVER.includes(lettersOnly(clean))) return null;
+    return clean;
+  }
+
+  function hash(s) { // FNV-1a, so a pinned name always gets the same derivatives
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h;
+  }
+
+  function fromPin(name) {
+    const h = hash(name.toLowerCase());
+    const word = lettersOnly(name.split(/[ '-]/)[0]) || lettersOnly(name);
+    const m = word.indexOf('m', 1); // a rat says the first word up to its "m"
+    return {
+      name, first: m > 0 ? word.slice(0, m) : word,
+      accent: ACCENTS[h % ACCENTS.length], presents: PRESENTS[(h >>> 8) % PRESENTS.length], pinned: true,
+    };
+  }
+
+  const api = {
+    current: null,
+    /** Called at page load and on every game entry from the title screen. */
+    reroll() {
+      const pin = pinnedName();
+      api.current = pin ? fromPin(pin) : roll();
+      return api.current;
+    },
+  };
+  api.reroll();
+  return api;
+})();
+
+/* =====================================================================
+   3. INPUT
+   Keyboard + standard-mapping gamepad, sampled once per fixed step.
+   held[b] = down now, hit[b] = went down this step.
+   ===================================================================== */
+const Input = (() => {
+  const BUTTONS = ['up', 'down', 'left', 'right', 'fire', 'jump', 'knife', 'start', 'back'];
+  const KEYS = {
+    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+    KeyZ: 'fire', KeyJ: 'fire', KeyX: 'jump', KeyK: 'jump', Space: 'jump',
+    KeyC: 'knife', KeyL: 'knife', Enter: 'start', Escape: 'back',
+  };
+  const PAD = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'fire', 1: 'jump', 2: 'knife', 9: 'start', 8: 'back' };
+  const keyDown = {}, tapped = {}, held = {}, hit = {}, prev = {}; // tapped: a press shorter than one step still counts
+  let anyQueued = false; // any key or click since the last step (used by "press anything")
+  const extraHits = []; // non-button keys (debug stingers, mute) pressed since the last step
+
+  addEventListener('keydown', e => {
+    const b = KEYS[e.code];
+    if (b) { keyDown[b] = true; if (!e.repeat) tapped[b] = true; e.preventDefault(); }
+    else if (!e.repeat) extraHits.push(e.code);
+    if (!e.repeat) anyQueued = true;
+  });
+  addEventListener('keyup', e => { const b = KEYS[e.code]; if (b) keyDown[b] = false; });
+  addEventListener('blur', () => { for (const b of BUTTONS) keyDown[b] = false; });
+  addEventListener('pointerdown', () => { anyQueued = true; });
+
+  function sample() {
+    const pad = {};
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const gp of pads) {
+      if (!gp) continue;
+      for (const i in PAD) if (gp.buttons[i] && gp.buttons[i].pressed) pad[PAD[i]] = true;
+      if (gp.axes[0] < -0.5) pad.left = true; if (gp.axes[0] > 0.5) pad.right = true;
+      if (gp.axes[1] < -0.5) pad.up = true;   if (gp.axes[1] > 0.5) pad.down = true;
+    }
+    let padAny = false;
+    for (const b of BUTTONS) {
+      held[b] = !!(keyDown[b] || tapped[b] || pad[b]);
+      tapped[b] = false;
+      hit[b] = held[b] && !prev[b];
+      if (pad[b] && !prev[b]) padAny = true;
+      prev[b] = held[b];
+    }
+    api.any = anyQueued || padAny; anyQueued = false;
+    api.extra = extraHits.splice(0);
+  }
+
+  const api = { BUTTONS, held, hit, any: false, extra: [], sample };
+  return api;
+})();
+
+/* =====================================================================
+   4. AUDIO
+   Sequencer for the theme, voiced like the Mega Drive's sound hardware:
+     fm1-fm5  two-operator FM voices (stand-ins for YM2612 channels)
+     fm6      DAC channel: one 8-bit PCM drum sample at a time
+     psg1-3   square waves with 4-bit volume (SN76489)
+     noise    LFSR noise (SN76489)
+   Music uses fm1-4, fm6, psg1, noise. fm5, psg2, psg3 are for effects.
+   Note data is generated from music/npcf-cuts.ly (music/build.sh) —
+   do not hand-edit between the markers.
+   ===================================================================== */
+const NOTES = /*NPCF-NOTES-BEGIN*/{"ticksPerBeat":24,"cuts":{"intro":{"bpm":144.0,"lengthTicks":384,"loop":false,"next":"loop","tracks":{"fm1":[[0,48,71,11],[48,24,76,11],[72,12,74,11],[84,12,71,11],[96,72,69,11],[168,12,67,11],[180,12,66,11],[192,24,64,11],[216,24,67,11],[240,24,66,11],[264,24,69,11],[288,96,76,11]],"fm2":[[0,12,52,11],[12,12,52,11],[24,12,55,11],[36,12,52,11],[48,12,57,11],[60,12,52,11],[72,12,59,11],[84,12,57,11],[96,12,52,11],[108,12,52,11],[120,12,55,11],[132,12,52,11],[144,12,62,11],[156,12,60,11],[168,12,59,11],[180,12,55,11],[192,12,48,11],[204,12,48,11],[216,12,48,11],[228,12,48,11],[240,12,50,11],[252,12,50,11],[264,12,50,11],[276,12,50,11],[288,12,52,11],[300,12,52,11],[312,12,55,11],[324,12,52,11],[336,12,57,11],[348,12,52,11],[360,12,59,11],[372,12,57,11]],"fm3":[[0,12,40,11],[12,12,40,11],[24,12,40,11],[36,12,40,11],[48,12,40,11],[60,12,40,11],[72,12,40,11],[84,12,40,11],[96,12,40,11],[108,12,40,11],[120,12,40,11],[132,12,40,11],[144,12,40,11],[156,12,40,11],[168,12,40,11],[180,12,40,11],[192,12,36,11],[204,12,36,11],[216,12,36,11],[228,12,36,11],[240,12,38,11],[252,12,38,11],[264,12,38,11],[276,12,38,11],[288,12,40,11],[300,12,40,11],[312,12,40,11],[324,12,40,11],[336,12,40,11],[348,12,40,11],[360,12,40,11],[372,12,40,11]],"fm4":[[192,12,55,11],[204,12,55,11],[216,12,55,11],[228,12,55,11],[240,12,57,11],[252,12,57,11],[264,12,57,11],[276,12,57,11]],"fm6":[[0,24,"kick",11],[24,24,"snare",11],[48,12,"kick",11],[60,12,"kick",11],[72,24,"snare",11],[96,24,"kick",11],[120,24,"snare",11],[144,12,"kick",11],[156,12,"kick",11],[168,24,"snare",11],[192,24,"kick",11],[216,24,"snare",11],[240,12,"kick",11],[252,12,"kick",11],[264,24,"snare",11],[288,24,"kick",11],[312,12,"snare",11],[324,12,"snare",11],[336,6,"snare",11],[342,6,"snare",11],[348,6,"snare",11],[354,6,"snare",11],[360,6,"tomhi",11],[366,6,"tomhi",11],[372,6,"tomlo",11],[378,6,"tomlo",11]],"psg1":[[0,6,64,11],[6,6,67,11],[12,6,71,11],[18,6,76,11],[24,6,64,11],[30,6,67,11],[36,6,71,11],[42,6,76,11],[48,6,64,11],[54,6,67,11],[60,6,71,11],[66,6,76,11],[72,6,64,11],[78,6,67,11],[84,6,71,11],[90,6,76,11],[96,6,64,11],[102,6,67,11],[108,6,71,11],[114,6,76,11],[120,6,64,11],[126,6,67,11],[132,6,71,11],[138,6,76,11],[144,6,64,11],[150,6,67,11],[156,6,71,11],[162,6,76,11],[168,6,64,11],[174,6,67,11],[180,6,71,11],[186,6,76,11],[192,6,60,11],[198,6,64,11],[204,6,67,11],[210,6,72,11],[216,6,60,11],[222,6,64,11],[228,6,67,11],[234,6,72,11],[240,6,62,11],[246,6,66,11],[252,6,69,11],[258,6,74,11],[264,6,62,11],[270,6,66,11],[276,6,69,11],[282,6,74,11],[288,6,64,11],[294,6,67,11],[300,6,71,11],[306,6,76,11],[312,6,64,11],[318,6,67,11],[324,6,71,11],[330,6,76,11],[336,6,64,11],[342,6,67,11],[348,6,71,11],[354,6,76,11],[360,6,64,11],[366,6,67,11],[372,6,71,11],[378,6,76,11]],"noise":[[0,12,"crash",11],[12,12,"bells",11],[24,12,"bells",11],[36,12,"bells",11],[48,12,"bells",11],[60,12,"bells",11],[72,12,"bells",11],[84,12,"bells",11],[96,12,"bells",11],[108,12,"bells",11],[120,12,"bells",11],[132,12,"bells",11],[144,12,"bells",11],[156,12,"bells",11],[168,12,"bells",11],[180,12,"bells",11],[192,12,"bells",11],[204,12,"bells",11],[216,12,"bells",11],[228,12,"bells",11],[240,12,"bells",11],[252,12,"bells",11],[264,12,"bells",11],[276,12,"bells",11],[288,12,"hat",11],[300,12,"hat",11],[312,12,"hat",11],[324,12,"hat",11]]}},"loop":{"bpm":144.0,"lengthTicks":1536,"loop":true,"tracks":{"fm1":[[12,12,64,11],[24,12,64,11],[36,12,64,11],[48,24,67,11],[72,12,69,11],[84,12,67,11],[96,12,69,11],[108,24,71,11],[132,12,69,11],[144,24,67,11],[204,6,67,11],[210,6,67,11],[216,12,69,11],[228,12,71,11],[240,12,71,11],[252,12,69,11],[264,24,67,11],[288,12,66,11],[300,12,67,11],[312,12,69,11],[324,12,71,11],[336,24,72,11],[360,24,71,11],[396,12,72,11],[408,12,72,11],[420,12,72,11],[432,12,72,11],[444,12,71,11],[456,24,69,11],[480,12,69,11],[492,12,71,11],[504,12,72,11],[516,12,74,11],[528,48,76,11],[588,12,74,11],[600,12,74,11],[612,24,74,11],[636,12,71,11],[648,12,71,11],[660,12,67,11],[672,12,69,11],[684,12,71,11],[696,48,64,11],[768,24,76,12],[792,24,76,12],[828,12,74,12],[840,12,74,12],[852,12,76,12],[864,24,79,12],[888,6,88,12],[894,6,91,12],[900,6,93,12],[906,54,95,12],[972,12,67,11],[984,12,67,11],[996,12,69,11],[1008,24,71,11],[1032,12,71,11],[1044,12,72,11],[1056,12,74,11],[1068,84,76,11],[1152,48,71,11],[1200,24,76,11],[1224,12,74,11],[1236,12,71,11],[1248,72,69,11],[1320,12,67,11],[1332,12,66,11],[1344,24,64,11],[1368,24,67,11],[1392,24,66,11],[1416,24,69,11],[1440,96,76,11]],"fm2":[[0,12,52,11],[12,12,52,11],[24,12,52,11],[36,12,52,11],[48,12,52,11],[60,12,52,11],[72,12,52,11],[84,12,52,11],[96,12,55,11],[108,12,55,11],[120,12,55,11],[132,12,55,11],[144,12,55,11],[156,12,55,11],[168,12,55,11],[180,12,55,11],[192,12,52,11],[204,12,52,11],[216,12,52,11],[228,12,52,11],[240,12,52,11],[252,12,52,11],[264,12,52,11],[276,12,52,11],[288,12,50,11],[300,12,50,11],[312,12,50,11],[324,12,50,11],[336,12,50,11],[348,12,50,11],[360,12,50,11],[372,12,50,11],[384,12,48,11],[396,12,48,11],[408,12,48,11],[420,12,48,11],[432,12,48,11],[444,12,48,11],[456,12,48,11],[468,12,48,11],[480,12,50,11],[492,12,50,11],[504,12,50,11],[516,12,50,11],[528,12,50,11],[540,12,50,11],[552,12,50,11],[564,12,50,11],[576,12,55,11],[588,12,55,11],[600,12,55,11],[612,12,55,11],[624,12,55,11],[636,12,55,11],[648,12,55,11],[660,12,55,11],[672,12,52,11],[684,12,52,11],[696,12,52,11],[708,12,52,11],[720,12,52,11],[732,12,52,11],[744,12,52,11],[756,12,52,11],[768,24,48,13],[792,24,48,13],[828,12,48,11],[840,12,48,11],[852,12,48,11],[864,96,50,13],[960,12,48,11],[972,12,48,11],[984,12,48,11],[996,12,48,11],[1008,12,48,11],[1020,12,48,11],[1032,12,48,11],[1044,12,48,11],[1056,12,52,11],[1068,12,52,11],[1080,12,52,11],[1092,12,52,11],[1104,12,52,11],[1116,12,52,11],[1128,12,52,11],[1140,12,52,11],[1152,12,52,11],[1164,12,52,11],[1176,12,55,11],[1188,12,52,11],[1200,12,57,11],[1212,12,52,11],[1224,12,59,11],[1236,12,57,11],[1248,12,52,11],[1260,12,52,11],[1272,12,55,11],[1284,12,52,11],[1296,12,62,11],[1308,12,60,11],[1320,12,59,11],[1332,12,55,11],[1344,12,48,11],[1356,12,48,11],[1368,12,48,11],[1380,12,48,11],[1392,12,50,11],[1404,12,50,11],[1416,12,50,11],[1428,12,50,11],[1440,12,52,11],[1452,12,52,11],[1464,12,55,11],[1476,12,52,11],[1488,12,57,11],[1500,12,52,11],[1512,12,59,11],[1524,12,57,11]],"fm3":[[0,12,40,11],[12,12,40,11],[24,12,40,11],[36,12,40,11],[48,12,40,11],[60,12,40,11],[72,12,40,11],[84,12,40,11],[96,12,43,11],[108,12,43,11],[120,12,43,11],[132,12,43,11],[144,12,43,11],[156,12,43,11],[168,12,43,11],[180,12,43,11],[192,12,40,11],[204,12,40,11],[216,12,40,11],[228,12,40,11],[240,12,40,11],[252,12,40,11],[264,12,40,11],[276,12,40,11],[288,12,38,11],[300,12,38,11],[312,12,38,11],[324,12,38,11],[336,12,38,11],[348,12,38,11],[360,12,38,11],[372,12,38,11],[384,12,36,11],[396,12,36,11],[408,12,36,11],[420,12,36,11],[432,12,36,11],[444,12,36,11],[456,12,36,11],[468,12,36,11],[480,12,38,11],[492,12,38,11],[504,12,38,11],[516,12,38,11],[528,12,38,11],[540,12,38,11],[552,12,38,11],[564,12,38,11],[576,12,43,11],[588,12,43,11],[600,12,43,11],[612,12,43,11],[624,12,43,11],[636,12,43,11],[648,12,43,11],[660,12,43,11],[672,12,40,11],[684,12,40,11],[696,12,40,11],[708,12,40,11],[720,12,40,11],[732,12,40,11],[744,12,40,11],[756,12,40,11],[768,24,36,13],[792,24,36,13],[828,12,36,11],[840,12,36,11],[852,12,36,11],[864,96,38,13],[960,12,36,11],[972,12,36,11],[984,12,36,11],[996,12,36,11],[1008,12,36,11],[1020,12,36,11],[1032,12,36,11],[1044,12,36,11],[1056,12,40,11],[1068,12,40,11],[1080,12,40,11],[1092,12,40,11],[1104,12,40,11],[1116,12,40,11],[1128,12,40,11],[1140,12,40,11],[1152,12,40,11],[1164,12,40,11],[1176,12,40,11],[1188,12,40,11],[1200,12,40,11],[1212,12,40,11],[1224,12,40,11],[1236,12,40,11],[1248,12,40,11],[1260,12,40,11],[1272,12,40,11],[1284,12,40,11],[1296,12,40,11],[1308,12,40,11],[1320,12,40,11],[1332,12,40,11],[1344,12,36,11],[1356,12,36,11],[1368,12,36,11],[1380,12,36,11],[1392,12,38,11],[1404,12,38,11],[1416,12,38,11],[1428,12,38,11],[1440,12,40,11],[1452,12,40,11],[1464,12,40,11],[1476,12,40,11],[1488,12,40,11],[1500,12,40,11],[1512,12,40,11],[1524,12,40,11]],"fm4":[[0,12,59,11],[12,12,59,11],[24,12,59,11],[36,12,59,11],[48,12,59,11],[60,12,59,11],[72,12,59,11],[84,12,59,11],[96,12,62,11],[108,12,62,11],[120,12,62,11],[132,12,62,11],[144,12,62,11],[156,12,62,11],[168,12,62,11],[180,12,62,11],[192,12,59,11],[204,12,59,11],[216,12,59,11],[228,12,59,11],[240,12,59,11],[252,12,59,11],[264,12,59,11],[276,12,59,11],[288,12,57,11],[300,12,57,11],[312,12,57,11],[324,12,57,11],[336,12,57,11],[348,12,57,11],[360,12,57,11],[372,12,57,11],[384,12,55,11],[396,12,55,11],[408,12,55,11],[420,12,55,11],[432,12,55,11],[444,12,55,11],[456,12,55,11],[468,12,55,11],[480,12,57,11],[492,12,57,11],[504,12,57,11],[516,12,57,11],[528,12,57,11],[540,12,57,11],[552,12,57,11],[564,12,57,11],[576,12,62,11],[588,12,62,11],[600,12,62,11],[612,12,62,11],[624,12,62,11],[636,12,62,11],[648,12,62,11],[660,12,62,11],[672,12,59,11],[684,12,59,11],[696,12,59,11],[708,12,59,11],[720,12,59,11],[732,12,59,11],[744,12,59,11],[756,12,59,11],[768,24,55,13],[792,24,55,13],[828,12,55,11],[840,12,55,11],[852,12,55,11],[864,96,57,13],[960,12,55,11],[972,12,55,11],[984,12,55,11],[996,12,55,11],[1008,12,55,11],[1020,12,55,11],[1032,12,55,11],[1044,12,55,11],[1056,12,59,11],[1068,12,59,11],[1080,12,59,11],[1092,12,59,11],[1104,12,59,11],[1116,12,59,11],[1128,12,59,11],[1140,12,59,11],[1344,12,55,11],[1356,12,55,11],[1368,12,55,11],[1380,12,55,11],[1392,12,57,11],[1404,12,57,11],[1416,12,57,11],[1428,12,57,11]],"fm6":[[0,24,"kick",11],[24,24,"snare",11],[48,12,"kick",11],[60,12,"kick",11],[72,24,"snare",11],[96,24,"kick",11],[120,24,"snare",11],[144,12,"kick",11],[156,12,"kick",11],[168,24,"snare",11],[192,24,"kick",11],[216,24,"snare",11],[240,12,"kick",11],[252,12,"kick",11],[264,24,"snare",11],[288,24,"kick",11],[312,24,"snare",11],[336,12,"kick",11],[348,12,"kick",11],[360,24,"snare",11],[384,24,"kick",11],[408,24,"snare",11],[432,12,"kick",11],[444,12,"kick",11],[456,24,"snare",11],[480,24,"kick",11],[504,24,"snare",11],[528,12,"kick",11],[540,12,"kick",11],[552,24,"snare",11],[576,24,"kick",11],[600,24,"snare",11],[624,12,"kick",11],[636,12,"kick",11],[648,24,"snare",11],[672,24,"kick",11],[696,12,"snare",11],[708,12,"snare",11],[720,6,"snare",11],[726,6,"snare",11],[732,6,"snare",11],[738,6,"snare",11],[744,6,"tomhi",11],[750,6,"tomhi",11],[756,6,"tomlo",11],[762,6,"tomlo",11],[768,24,"snare",11],[792,24,"snare",11],[828,12,"snare",11],[840,12,"snare",11],[852,12,"snare",11],[864,24,"snare",11],[912,6,"snare",11],[918,6,"snare",11],[924,6,"snare",11],[930,6,"snare",11],[936,6,"snare",11],[942,6,"snare",11],[948,6,"snare",11],[954,6,"snare",11],[960,24,"kick",11],[984,24,"snare",11],[1008,12,"kick",11],[1020,12,"kick",11],[1032,24,"snare",11],[1056,24,"kick",11],[1080,12,"snare",11],[1092,12,"snare",11],[1104,6,"snare",11],[1110,6,"snare",11],[1116,6,"snare",11],[1122,6,"snare",11],[1128,6,"tomhi",11],[1134,6,"tomhi",11],[1140,6,"tomlo",11],[1146,6,"tomlo",11],[1152,24,"kick",11],[1176,24,"snare",11],[1200,12,"kick",11],[1212,12,"kick",11],[1224,24,"snare",11],[1248,24,"kick",11],[1272,24,"snare",11],[1296,12,"kick",11],[1308,12,"kick",11],[1320,24,"snare",11],[1344,24,"kick",11],[1368,24,"snare",11],[1392,12,"kick",11],[1404,12,"kick",11],[1416,24,"snare",11],[1440,24,"kick",11],[1464,12,"snare",11],[1476,12,"snare",11],[1488,6,"snare",11],[1494,6,"snare",11],[1500,6,"snare",11],[1506,6,"snare",11],[1512,6,"tomhi",11],[1518,6,"tomhi",11],[1524,6,"tomlo",11],[1530,6,"tomlo",11]],"psg1":[[0,6,64,11],[6,6,67,11],[12,6,71,11],[18,6,76,11],[24,6,64,11],[30,6,67,11],[36,6,71,11],[42,6,76,11],[48,6,64,11],[54,6,67,11],[60,6,71,11],[66,6,76,11],[72,6,64,11],[78,6,67,11],[84,6,71,11],[90,6,76,11],[96,6,67,11],[102,6,71,11],[108,6,74,11],[114,6,79,11],[120,6,67,11],[126,6,71,11],[132,6,74,11],[138,6,79,11],[144,6,67,11],[150,6,71,11],[156,6,74,11],[162,6,79,11],[168,6,67,11],[174,6,71,11],[180,6,74,11],[186,6,79,11],[192,6,64,11],[198,6,67,11],[204,6,71,11],[210,6,76,11],[216,6,64,11],[222,6,67,11],[228,6,71,11],[234,6,76,11],[240,6,64,11],[246,6,67,11],[252,6,71,11],[258,6,76,11],[264,6,64,11],[270,6,67,11],[276,6,71,11],[282,6,76,11],[288,6,62,11],[294,6,66,11],[300,6,69,11],[306,6,74,11],[312,6,62,11],[318,6,66,11],[324,6,69,11],[330,6,74,11],[336,6,62,11],[342,6,66,11],[348,6,69,11],[354,6,74,11],[360,6,62,11],[366,6,66,11],[372,6,69,11],[378,6,74,11],[384,6,60,11],[390,6,64,11],[396,6,67,11],[402,6,72,11],[408,6,60,11],[414,6,64,11],[420,6,67,11],[426,6,72,11],[432,6,60,11],[438,6,64,11],[444,6,67,11],[450,6,72,11],[456,6,60,11],[462,6,64,11],[468,6,67,11],[474,6,72,11],[480,6,62,11],[486,6,66,11],[492,6,69,11],[498,6,74,11],[504,6,62,11],[510,6,66,11],[516,6,69,11],[522,6,74,11],[528,6,62,11],[534,6,66,11],[540,6,69,11],[546,6,74,11],[552,6,62,11],[558,6,66,11],[564,6,69,11],[570,6,74,11],[576,6,67,11],[582,6,71,11],[588,6,74,11],[594,6,79,11],[600,6,67,11],[606,6,71,11],[612,6,74,11],[618,6,79,11],[624,6,67,11],[630,6,71,11],[636,6,74,11],[642,6,79,11],[648,6,67,11],[654,6,71,11],[660,6,74,11],[666,6,79,11],[672,6,64,11],[678,6,67,11],[684,6,71,11],[690,6,76,11],[696,6,64,11],[702,6,67,11],[708,6,71,11],[714,6,76,11],[720,6,64,11],[726,6,67,11],[732,6,71,11],[738,6,76,11],[744,6,64,11],[750,6,67,11],[756,6,71,11],[762,6,76,11],[768,6,60,11],[774,6,64,11],[780,6,67,11],[786,6,72,11],[792,6,60,11],[798,6,64,11],[804,6,67,11],[810,6,72,11],[816,6,60,11],[822,6,64,11],[828,6,67,11],[834,6,72,11],[840,6,60,11],[846,6,64,11],[852,6,67,11],[858,6,72,11],[864,6,62,11],[870,6,66,11],[876,6,69,11],[882,6,74,11],[888,6,62,11],[894,6,66,11],[900,6,69,11],[906,6,74,11],[912,6,62,11],[918,6,66,11],[924,6,69,11],[930,6,74,11],[936,6,62,11],[942,6,66,11],[948,6,69,11],[954,6,74,11],[960,6,60,11],[966,6,64,11],[972,6,67,11],[978,6,72,11],[984,6,60,11],[990,6,64,11],[996,6,67,11],[1002,6,72,11],[1008,6,60,11],[1014,6,64,11],[1020,6,67,11],[1026,6,72,11],[1032,6,60,11],[1038,6,64,11],[1044,6,67,11],[1050,6,72,11],[1056,6,64,11],[1062,6,67,11],[1068,6,71,11],[1074,6,76,11],[1080,6,64,11],[1086,6,67,11],[1092,6,71,11],[1098,6,76,11],[1104,6,64,11],[1110,6,67,11],[1116,6,71,11],[1122,6,76,11],[1128,6,64,11],[1134,6,67,11],[1140,6,71,11],[1146,6,76,11],[1152,6,64,11],[1158,6,67,11],[1164,6,71,11],[1170,6,76,11],[1176,6,64,11],[1182,6,67,11],[1188,6,71,11],[1194,6,76,11],[1200,6,64,11],[1206,6,67,11],[1212,6,71,11],[1218,6,76,11],[1224,6,64,11],[1230,6,67,11],[1236,6,71,11],[1242,6,76,11],[1248,6,64,11],[1254,6,67,11],[1260,6,71,11],[1266,6,76,11],[1272,6,64,11],[1278,6,67,11],[1284,6,71,11],[1290,6,76,11],[1296,6,64,11],[1302,6,67,11],[1308,6,71,11],[1314,6,76,11],[1320,6,64,11],[1326,6,67,11],[1332,6,71,11],[1338,6,76,11],[1344,6,60,11],[1350,6,64,11],[1356,6,67,11],[1362,6,72,11],[1368,6,60,11],[1374,6,64,11],[1380,6,67,11],[1386,6,72,11],[1392,6,62,11],[1398,6,66,11],[1404,6,69,11],[1410,6,74,11],[1416,6,62,11],[1422,6,66,11],[1428,6,69,11],[1434,6,74,11],[1440,6,64,11],[1446,6,67,11],[1452,6,71,11],[1458,6,76,11],[1464,6,64,11],[1470,6,67,11],[1476,6,71,11],[1482,6,76,11],[1488,6,64,11],[1494,6,67,11],[1500,6,71,11],[1506,6,76,11],[1512,6,64,11],[1518,6,67,11],[1524,6,71,11],[1530,6,76,11]],"noise":[[0,12,"crash",11],[12,12,"bells",11],[24,12,"bells",11],[36,12,"bells",11],[48,12,"bells",11],[60,12,"bells",11],[72,12,"bells",11],[84,12,"bells",11],[96,12,"bells",11],[108,12,"bells",11],[120,12,"bells",11],[132,12,"bells",11],[144,12,"bells",11],[156,12,"bells",11],[168,12,"bells",11],[180,12,"bells",11],[192,12,"bells",11],[204,12,"bells",11],[216,12,"bells",11],[228,12,"bells",11],[240,12,"bells",11],[252,12,"bells",11],[264,12,"bells",11],[276,12,"bells",11],[288,12,"bells",11],[300,12,"bells",11],[312,12,"bells",11],[324,12,"bells",11],[336,12,"bells",11],[348,12,"bells",11],[360,12,"bells",11],[372,12,"bells",11],[384,12,"bells",11],[396,12,"bells",11],[408,12,"bells",11],[420,12,"bells",11],[432,12,"bells",11],[444,12,"bells",11],[456,12,"bells",11],[468,12,"bells",11],[480,12,"bells",11],[492,12,"bells",11],[504,12,"bells",11],[516,12,"bells",11],[528,12,"bells",11],[540,12,"bells",11],[552,12,"bells",11],[564,12,"bells",11],[576,12,"bells",11],[588,12,"bells",11],[600,12,"bells",11],[612,12,"bells",11],[624,12,"bells",11],[636,12,"bells",11],[648,12,"bells",11],[660,12,"bells",11],[672,12,"hat",11],[684,12,"hat",11],[696,12,"hat",11],[708,12,"hat",11],[768,24,"crash",11],[792,24,"bells",11],[828,12,"bells",11],[840,12,"bells",11],[852,12,"bells",11],[864,96,"crash",11],[960,12,"crash",11],[972,12,"bells",11],[984,12,"bells",11],[996,12,"bells",11],[1008,12,"bells",11],[1020,12,"bells",11],[1032,12,"bells",11],[1044,12,"bells",11],[1056,12,"bells",11],[1068,12,"bells",11],[1080,12,"bells",11],[1092,12,"bells",11],[1104,12,"bells",11],[1116,12,"bells",11],[1128,12,"bells",11],[1140,12,"bells",11],[1152,12,"crash",11],[1164,12,"bells",11],[1176,12,"bells",11],[1188,12,"bells",11],[1200,12,"bells",11],[1212,12,"bells",11],[1224,12,"bells",11],[1236,12,"bells",11],[1248,12,"bells",11],[1260,12,"bells",11],[1272,12,"bells",11],[1284,12,"bells",11],[1296,12,"bells",11],[1308,12,"bells",11],[1320,12,"bells",11],[1332,12,"bells",11],[1344,12,"bells",11],[1356,12,"bells",11],[1368,12,"bells",11],[1380,12,"bells",11],[1392,12,"bells",11],[1404,12,"bells",11],[1416,12,"bells",11],[1428,12,"bells",11],[1440,12,"hat",11],[1452,12,"hat",11],[1464,12,"hat",11],[1476,12,"hat",11]]}},"start":{"bpm":144.0,"lengthTicks":192,"loop":false,"tracks":{"fm1":[[0,12,67,12],[12,12,67,12],[24,12,69,12],[36,12,71,12],[48,12,69,12],[60,36,71,12],[96,24,76,14]],"fm2":[[0,24,55,13],[36,12,55,11],[48,24,55,11],[72,12,55,11],[84,12,55,11],[96,24,52,13]],"fm3":[[0,24,43,13],[36,12,43,11],[48,24,43,11],[72,12,43,11],[84,12,43,11],[96,24,40,13]],"fm4":[[0,24,62,13],[36,12,62,11],[48,24,62,11],[72,12,62,11],[84,12,62,11],[96,24,59,13]],"fm6":[[0,24,"kick",11],[24,12,"snare",11],[36,12,"snare",11],[48,6,"snare",11],[54,6,"snare",11],[60,6,"snare",11],[66,6,"snare",11],[72,6,"tomhi",11],[78,6,"tomhi",11],[84,6,"tomlo",11],[90,6,"tomlo",11],[96,24,"kick",11]],"psg1":[[0,6,67,11],[6,6,71,11],[12,6,74,11],[18,6,79,11],[24,6,67,11],[30,6,71,11],[36,6,74,11],[42,6,79,11],[48,6,67,11],[54,6,71,11],[60,6,74,11],[66,6,79,11],[72,6,67,11],[78,6,71,11],[84,6,74,11],[90,6,79,11],[96,12,71,11]],"noise":[[0,12,"bells",11],[12,12,"bells",11],[24,12,"bells",11],[36,12,"bells",11],[48,12,"bells",11],[60,12,"bells",11],[72,12,"bells",11],[84,12,"bells",11],[96,24,"crash",11]]}},"clear":{"bpm":144.0,"lengthTicks":192,"loop":false,"tracks":{"fm1":[[12,12,72,11],[24,12,72,11],[36,12,72,11],[48,12,74,11],[60,24,74,11],[84,12,74,11],[96,12,78,11],[108,84,80,11]],"fm2":[[0,12,48,11],[12,12,48,11],[24,12,48,11],[36,12,48,11],[48,12,50,11],[60,12,50,11],[72,12,50,11],[84,12,50,11],[96,96,52,13]],"fm3":[[0,12,36,11],[12,12,36,11],[24,12,36,11],[36,12,36,11],[48,12,38,11],[60,12,38,11],[72,12,38,11],[84,12,38,11],[96,96,40,11]],"fm4":[[0,12,55,11],[12,12,55,11],[24,12,55,11],[36,12,55,11],[48,12,57,11],[60,12,57,11],[72,12,57,11],[84,12,57,11],[96,96,59,13]],"fm6":[[0,24,"kick",11],[24,24,"snare",11],[48,12,"kick",11],[60,12,"kick",11],[72,24,"snare",11],[96,24,"kick",11]],"psg1":[[0,6,60,11],[6,6,64,11],[12,6,67,11],[18,6,72,11],[24,6,60,11],[30,6,64,11],[36,6,67,11],[42,6,72,11],[48,6,62,11],[54,6,66,11],[60,6,69,11],[66,6,74,11],[72,6,62,11],[78,6,66,11],[84,6,69,11],[90,6,74,11],[96,6,64,11],[102,6,68,11],[108,6,71,11],[114,6,76,11],[120,6,64,11],[126,6,68,11],[132,6,71,11],[138,6,76,11],[144,6,64,11],[150,6,68,11],[156,6,71,11],[162,6,76,11],[168,6,64,11],[174,6,68,11],[180,6,71,11],[186,6,76,11]],"noise":[[0,12,"bells",11],[12,12,"bells",11],[24,12,"bells",11],[36,12,"bells",11],[48,12,"bells",11],[60,12,"bells",11],[72,12,"bells",11],[84,12,"bells",11],[96,96,"crash",11]]}},"gameover":{"bpm":100.0,"lengthTicks":192,"loop":false,"tracks":{"fm1":[[0,12,71,10],[12,12,71,10],[24,24,69,10],[48,24,67,10],[72,24,66,10],[96,96,64,10]],"fm2":[[0,96,57,11],[96,96,52,11]],"fm3":[[0,96,33,11],[96,96,28,11]],"fm4":[[0,96,64,11],[96,96,59,11]],"fm6":[[0,24,"kick",11],[48,24,"snare",11],[96,96,"kick",11]],"psg1":[[0,6,69,11],[6,6,72,11],[12,6,76,11],[18,6,81,11],[24,6,69,11],[30,6,72,11],[36,6,76,11],[42,6,81,11],[48,6,69,11],[54,6,72,11],[60,6,76,11],[66,6,81,11],[72,6,69,11],[78,6,72,11],[84,6,76,11],[90,6,81,11],[96,96,64,11]],"noise":[[96,96,"crash",11]]}}}}/*NPCF-NOTES-END*/;
+
+const Audio = (() => {
+  let ctx = null, master = null, musicBus = null, sfxBus = null;
+  let noiseBuf = null, drumBufs = null;
+  let muted = false;
+  const CHANNELS = ['fm1', 'fm2', 'fm3', 'fm4', 'fm5', 'fm6', 'psg1', 'psg2', 'psg3', 'noise'];
+  const live = {}; // channel -> [{t0, t1, vol}] for the level meters
+  for (const c of CHANNELS) live[c] = [];
+
+  // 4-bit volume, 2 dB per step, like the PSG's attenuator.
+  const amp = vol => vol <= 0 ? 0 : Math.pow(10, -2 * (15 - vol) / 20);
+  const hz = midi => 440 * Math.pow(2, (midi - 69) / 12);
+
+  // FM patches: modulator ratio, modulation index at attack / sustain, envelope.
+  const FM_PATCH = {
+    fm1: { ratio: 1, idx: 3.2, idxSus: 1.6, idxDecay: 0.18, a: 0.008, d: 0.25, sus: 0.75, rel: 0.05, level: 0.20 }, // brassy lead
+    fm2: { ratio: 1, idx: 5.5, idxSus: 3.5, idxDecay: 0.10, a: 0.003, d: 0.12, sus: 0.60, rel: 0.02, level: 0.13 }, // chug guitar
+    fm4: { ratio: 1, idx: 5.5, idxSus: 3.5, idxDecay: 0.10, a: 0.003, d: 0.12, sus: 0.60, rel: 0.02, level: 0.11 },
+    fm3: { ratio: 0.5, idx: 2.4, idxSus: 0.9, idxDecay: 0.08, a: 0.003, d: 0.15, sus: 0.70, rel: 0.02, level: 0.30 }, // picked bass
+    fm5: { ratio: 2, idx: 4.0, idxSus: 0.5, idxDecay: 0.06, a: 0.002, d: 0.08, sus: 0.30, rel: 0.03, level: 0.18 }, // effects
+  };
+
+  function mark(chan, t0, t1, vol) {
+    const list = live[chan];
+    list.push({ t0, t1, vol });
+    if (list.length > 64) list.shift();
+  }
+
+  function fmNote(bus, chan, t, dur, midi, vol) {
+    const p = FM_PATCH[chan], f = hz(midi), end = t + dur;
+    const car = ctx.createOscillator(), mod = ctx.createOscillator();
+    const depth = ctx.createGain(), env = ctx.createGain();
+    car.frequency.value = f; mod.frequency.value = f * p.ratio;
+    depth.gain.setValueAtTime(f * p.idx, t);
+    depth.gain.exponentialRampToValueAtTime(Math.max(1, f * p.idxSus), t + p.idxDecay);
+    const peak = p.level * amp(vol);
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(peak, t + p.a);
+    env.gain.linearRampToValueAtTime(peak * p.sus, Math.min(end, t + p.a + p.d));
+    env.gain.setValueAtTime(peak * p.sus, end);
+    env.gain.linearRampToValueAtTime(0, end + p.rel);
+    mod.connect(depth); depth.connect(car.frequency); car.connect(env); env.connect(bus);
+    car.start(t); mod.start(t); car.stop(end + p.rel + 0.01); mod.stop(end + p.rel + 0.01);
+    mark(chan, t, end, vol);
+  }
+
+  function squareNote(bus, chan, t, dur, midi, vol) {
+    const osc = ctx.createOscillator(), env = ctx.createGain(), end = t + dur;
+    osc.type = 'square'; osc.frequency.value = hz(midi);
+    const peak = 0.07 * amp(vol);
+    env.gain.setValueAtTime(peak, t);
+    env.gain.setValueAtTime(peak * 0.6, t + Math.min(dur * 0.5, 0.04)); // stepped decay, no smooth ramps on a PSG
+    env.gain.setValueAtTime(0, Math.max(t + 0.01, end - 0.004));
+    osc.connect(env); env.connect(bus);
+    osc.start(t); osc.stop(end + 0.01);
+    mark(chan, t, end, vol);
+  }
+
+  // SN76489-style white noise: 16-bit LFSR, taps on bits 0 and 3.
+  function makeNoise() {
+    const n = ctx.sampleRate, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    let lfsr = 0x8000;
+    for (let i = 0; i < n; i++) {
+      d[i] = (lfsr & 1) ? 1 : -1;
+      lfsr = (lfsr >> 1) | (((lfsr ^ (lfsr >> 3)) & 1) << 15);
+    }
+    return buf;
+  }
+
+  const NOISE_KIT = { // rate = LFSR clock relative to full speed
+    hat:     { rate: 1.0, len: 0.035, level: 0.045, hits: 1 },
+    hatopen: { rate: 1.0, len: 0.16,  level: 0.045, hits: 1 },
+    bells:   { rate: 1.0, len: 0.06,  level: 0.060, hits: 2 }, // sleigh bells: a quick double shake
+    crash:   { rate: 0.4, len: 0.70,  level: 0.090, hits: 1 },
+  };
+
+  function noiseHit(bus, t, name, vol) {
+    const k = NOISE_KIT[name] || NOISE_KIT.hat;
+    for (let i = 0; i < k.hits; i++) {
+      const t0 = t + i * 0.045;
+      const src = ctx.createBufferSource(), env = ctx.createGain();
+      src.buffer = noiseBuf; src.loop = true; src.playbackRate.value = k.rate;
+      const peak = k.level * amp(vol);
+      // Volume falls in steps (the PSG has 16 levels, no curves).
+      const steps = 6;
+      for (let s = 0; s < steps; s++) env.gain.setValueAtTime(peak * Math.pow(0.55, s), t0 + (k.len * s) / steps);
+      env.gain.setValueAtTime(0, t0 + k.len);
+      src.connect(env); env.connect(bus);
+      src.start(t0, Math.random() * 0.5); src.stop(t0 + k.len + 0.01);
+    }
+    mark('noise', t, t + k.len, vol);
+  }
+
+  // Drum samples: synthesized once at startup, then crushed to 8-bit at a
+  // low sample rate, the way the YM2612 DAC channel played drums.
+  function makeDrums() {
+    const rate = 11025;
+    const render = (seconds, fn) => {
+      const n = Math.floor(rate * seconds), buf = ctx.createBuffer(1, n, rate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.round(Math.max(-1, Math.min(1, fn(i / rate, i))) * 127) / 127;
+      return buf;
+    };
+    let seed = 12345;
+    const white = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x3fffffff - 1; };
+    const sweep = (f0, f1, k) => t => Math.sin(2 * Math.PI * (f1 * t + (f0 - f1) * (1 - Math.exp(-k * t)) / k));
+    const kick = sweep(170, 48, 28), tomhi = sweep(300, 150, 14), tomlo = sweep(200, 90, 14), body = sweep(260, 170, 30);
+    return {
+      kick:  render(0.16, t => kick(t) * Math.exp(-t * 22) * 1.1),
+      snare: render(0.17, t => (white() * 0.75 * Math.exp(-t * 24) + body(t) * 0.5 * Math.exp(-t * 34))),
+      tomhi: render(0.18, t => tomhi(t) * Math.exp(-t * 16)),
+      tomlo: render(0.22, t => tomlo(t) * Math.exp(-t * 13)),
+    };
+  }
+
+  let dacVoice = null; // the DAC plays one sample at a time: a new hit cuts the old one
+  function dacHit(bus, t, name, vol) {
+    const buf = drumBufs[name]; if (!buf) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; g.gain.value = 0.5 * amp(vol);
+    src.connect(g); g.connect(bus); src.start(t);
+    if (dacVoice && dacVoice.bus === bus) { try { dacVoice.src.stop(t); } catch (e) { /* already ended */ } }
+    dacVoice = { src, bus };
+    mark('fm6', t, t + buf.duration, vol);
+  }
+
+  function playEvent(bus, chan, t, dur, note, vol) {
+    if (chan === 'fm6') dacHit(bus, t, note, vol);
+    else if (chan === 'noise') noiseHit(bus, t, note, vol);
+    else if (chan[0] === 'p') squareNote(bus, chan, t, dur, note, vol);
+    else fmNote(bus, chan, t, dur, note, vol);
+  }
+
+  /* ---- sequencer: look-ahead scheduling against the audio clock ---- */
+  const LOOKAHEAD = 0.20;
+  let seq = null; // { name, cut, t0, tickSec, cursor: {chan: index}, bus, then }
+  let lastUpdate = 0;
+
+  function startCut(name, t0, bus, then) {
+    const cut = NOTES.cuts[name];
+    if (!cut) return null;
+    const cursor = {};
+    for (const c in cut.tracks) cursor[c] = 0;
+    return { name, cut, t0, tickSec: 60 / cut.bpm / NOTES.ticksPerBeat, cursor, bus, then: then || null };
+  }
+
+  /** Play a cut now. It replaces whatever is playing (era drivers did the same).
+      `then` names the cut to start when a non-looping cut ends. */
+  function play(name, then) {
+    if (!ctx) return;
+    stop();
+    musicBus = ctx.createGain(); musicBus.connect(master);
+    seq = startCut(name, ctx.currentTime + 0.06, musicBus, then);
+  }
+
+  function stop() {
+    if (!ctx || !musicBus) return;
+    const old = musicBus, t = ctx.currentTime;
+    old.gain.setValueAtTime(old.gain.value, t);
+    old.gain.linearRampToValueAtTime(0, t + 0.03);
+    setTimeout(() => old.disconnect(), 200);
+    musicBus = null; seq = null;
+  }
+
+  function update() {
+    if (!ctx || !seq) return;
+    const now = ctx.currentTime;
+    // If the tab was in the background the frame loop stalled; resume where we were.
+    if (lastUpdate && now - lastUpdate > 0.5) seq.t0 += now - lastUpdate;
+    lastUpdate = now;
+    const horizon = now + LOOKAHEAD;
+    for (let guard = 0; guard < 4 && seq; guard++) {
+      const { cut, t0, tickSec, cursor, bus } = seq;
+      for (const chan in cut.tracks) {
+        const evs = cut.tracks[chan];
+        let i = cursor[chan];
+        while (i < evs.length && t0 + evs[i][0] * tickSec < horizon) {
+          const e = evs[i++];
+          playEvent(bus, chan, Math.max(now, t0 + e[0] * tickSec), e[1] * tickSec, e[2], e[3]);
+        }
+        cursor[chan] = i;
+      }
+      const endTime = t0 + cut.lengthTicks * tickSec;
+      if (endTime >= horizon) break;
+      const nextName = cut.loop ? seq.name : (seq.then || cut.next);
+      seq = nextName ? startCut(nextName, endTime, bus, null) : null;
+    }
+  }
+
+  /** One-shot effect on a reserved channel: 'fm5', 'psg2' or 'psg3'. */
+  function sfx(chan, midi, dur, vol) {
+    if (!ctx) return;
+    playEvent(sfxBus, chan, ctx.currentTime + 0.01, dur, midi, vol === undefined ? 12 : vol);
+  }
+
+  function levels() {
+    const out = {};
+    const now = ctx ? ctx.currentTime : 0;
+    for (const c of CHANNELS) {
+      let v = 0;
+      for (const n of live[c]) if (n.t0 <= now && now < n.t1) v = Math.max(v, n.vol);
+      out[c] = v;
+    }
+    return out;
+  }
+
+  return {
+    CHANNELS, play, stop, update, sfx, levels,
+    /** Must be called from a user gesture (browser autoplay rules). */
+    unlock() {
+      if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+      sfxBus = ctx.createGain(); sfxBus.connect(master);
+      noiseBuf = makeNoise(); drumBufs = makeDrums();
+    },
+    toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.9; return muted; },
+    get ready() { return !!ctx; },
+    get muted() { return muted; },
+    get nowPlaying() { return seq ? seq.name : null; },
+  };
+})();
+
+/* =====================================================================
+   5. VIDEO
+   320x224 back buffer, integer-scaled to the window. Text is a 5x7
+   bitmap font in 8x8 cells. Glyph rows are packed base-32 (5 bits/row).
+   ===================================================================== */
+const canvas = document.getElementById('screen');
+const g = canvas.getContext('2d');
+g.imageSmoothingEnabled = false;
+
+function fitScreen() {
+  const scale = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
+  canvas.style.width = W * scale + 'px';
+  canvas.style.height = H * scale + 'px';
+}
+addEventListener('resize', fitScreen); fitScreen();
+
+const Font = (() => {
+  const PACKED = "AehhvhhhBuhhuhhuCehgggheDuhhhhhuEvgguggvFvggugggGehgnhhfHhhhvhhhIe44444eJ72222icKhikokihLggggggvMhrllhhhNhhpljhhOehhhhhePuhhugggQehhhlidRuhhukihSfgge11uTv444444UhhhhhheVhhhhha4WhhhlllaXhha4ahhYhha4444Zv1248gva00e1fhfbggmphhuc00egghed11djhhfe00ehvgef698s888g0fhhf1ehggmphhhi40c444ej20622ickggikokilc44444em00qllhhn00mphhho00ehhhep00uhuggq00djf11r00mpgggs00ege1ut88s8896u00hhhjdv00hhha4w00hhllax00ha4ahy00hhf1ez00v248v0ehjlphe14c4444e2eh1248v3v2421he426aiv225vgu11he668guhhe7v1248888ehhehhe9ehhf12c!4444404.00000cc,0000c48'4480000-000v000?eh12404:0cc0cc0/11248gg$4fke5u4(2488842)8422248©ehnlnhe>8421248<248g842\"aa00000+044v440&cik8lid#avaava0*0level0=00v0v00—000v000…000000l";
+  const DIGITS = '0123456789abcdefghijklmnopqrstuv';
+  const glyphs = {};
+  let count = 0;
+  for (let i = 0; i < PACKED.length; i += 8) {
+    glyphs[PACKED[i]] = { index: count++, rows: [...PACKED.slice(i + 1, i + 8)].map(c => DIGITS.indexOf(c)) };
+  }
+  const atlases = {};
+  // An atlas is the whole font pre-drawn in one color, or one color per glyph row
+  // (used for the banded gold title logo).
+  function atlas(color) {
+    const key = Array.isArray(color) ? color.join() : color;
+    if (atlases[key]) return atlases[key];
+    const c = document.createElement('canvas');
+    c.width = count * 6; c.height = 7;
+    const a = c.getContext('2d');
+    for (const ch in glyphs) {
+      const { index, rows } = glyphs[ch];
+      for (let y = 0; y < 7; y++) {
+        a.fillStyle = Array.isArray(color) ? color[y] : color;
+        for (let x = 0; x < 5; x++) if (rows[y] & (16 >> x)) a.fillRect(index * 6 + x, y, 1, 1);
+      }
+    }
+    return (atlases[key] = c);
+  }
+  return { glyphs, atlas };
+})();
+
+/** Draw text. opts: color (string or 7 row colors), scale, pitch (px per cell at scale 1),
+    align ('left' | 'center' | 'right'), shadow (color). Unknown characters draw as blanks. */
+function text(str, x, y, opts) {
+  const o = opts || {};
+  const scale = o.scale || 1, pitch = (o.pitch || 8) * scale;
+  const width = str.length * pitch - (pitch - 5 * scale);
+  if (o.align === 'center') x = Math.round(x - width / 2);
+  else if (o.align === 'right') x = x - width;
+  const passes = o.shadow ? [[o.shadow, scale, scale], [o.color || PAL.ui[1], 0, 0]] : [[o.color || PAL.ui[1], 0, 0]];
+  for (const [color, dx, dy] of passes) {
+    const a = Font.atlas(color);
+    for (let i = 0; i < str.length; i++) {
+      const gl = Font.glyphs[str[i]];
+      if (gl) g.drawImage(a, gl.index * 6, 0, 5, 7, x + dx + i * pitch, y + dy, 5 * scale, 7 * scale);
+    }
+  }
+}
+const rect = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+
+/* =====================================================================
+   6. SCENES
+   Each scene: enter(), step() at 60 Hz, draw(). Scenes read
+   Brand.current at draw time, so a re-roll shows everywhere at once.
+   ===================================================================== */
+const YEAR = 1984;
+const copyrightLine = () => '© ' + YEAR + ' ' + Brand.current.name + ' — MADE IN THE NORTH POLE';
+
+let scene = null, sceneTime = 0, totalSteps = 0;
+function go(next) { scene = next; sceneTime = 0; if (scene.enter) scene.enter(); }
+
+// Shared snowfall: 28 one-pixel flakes, far below the sprite-per-line budget.
+const snow = Array.from({ length: 28 }, (_, i) => ({ x: (i * 53) % W, y: (i * 97) % H, v: 0.25 + (i % 4) * 0.15 }));
+function stepSnow() { for (const f of snow) { f.y += f.v; f.x -= f.v * 0.3; if (f.y >= H) f.y = 0; if (f.x < 0) f.x += W; } }
+function drawSnow() { for (const f of snow) rect(f.v > 0.5 ? PAL.ice[9] : PAL.ice[7], f.x | 0, f.y | 0, 1, 1); }
+
+function drawNight() {
+  // Sky in 8-pixel bands, ridge and pines as 8-pixel columns: tile thinking.
+  const bands = [PAL.ice[2], PAL.ice[2], PAL.ice[10], PAL.ice[10], PAL.ice[3], PAL.ice[3], PAL.ice[12]];
+  for (let row = 0; row < H / TILE; row++) rect(bands[Math.min(bands.length - 1, row >> 2)], 0, row * TILE, W, TILE);
+  for (let col = 0; col < W / TILE; col++) {
+    const ridge = 150 + Math.round(10 * Math.sin(col * 0.45) + 6 * Math.sin(col * 1.3));
+    rect(PAL.ice[4], col * TILE, ridge, TILE, H - ridge);
+    rect(PAL.ice[6], col * TILE, ridge, TILE, 2);
+    if (col % 5 === 2) { // a flat stage-prop pine
+      const base = ridge + 14;
+      for (let k = 0; k < 4; k++) rect(PAL.hero[13], col * TILE + 4 - (k + 1) * 3, base - 34 + k * 8, (k + 1) * 6, 8);
+      rect(PAL.hero[7], col * TILE + 2, base - 2, 4, 6);
+    }
+  }
+  rect(PAL.ice[15], 0, 196, W, H - 196); // snowfield: scenery white stays warmer than monster white
+  rect(PAL.ice[9], 0, 196, W, 1);
+}
+
+const GOLD = [PAL.fire[7], PAL.fire[7], PAL.fire[6], PAL.fire[5], PAL.fire[4], PAL.fire[9], PAL.fire[10]];
+function drawLogo(y) {
+  text('NORTH POLE!', W / 2, y, { scale: 3, pitch: 6, align: 'center', color: GOLD, shadow: PAL.fire[2] });
+  text('COMMANDO FORCE', W / 2, y + 28, { scale: 3, pitch: 6, align: 'center', color: GOLD, shadow: PAL.fire[2] });
+}
+
+function drawBrandBug() { // HUD bug: bottom-right, always the session spelling
+  text(Brand.current.name, W - 4, H - 8, { align: 'right', pitch: 6, color: snap9(Brand.current.accent), shadow: PAL.ui[4] });
+}
+
+const Scenes = {
+  /* Audio cannot start before a key or click, so the game opens on this card. */
+  boot: {
+    step() {
+      if (Input.any) { Audio.unlock(); go(Scenes.splash); }
+    },
+    draw() {
+      rect('#000', 0, 0, W, H);
+      text('BATTERIES NOT INCLUDED', W / 2, 84, { align: 'center', color: PAL.ui[3] });
+      if ((sceneTime >> 5) & 1) text('PRESS ANY KEY', W / 2, 108, { align: 'center' });
+      text('TO SWITCH ON', W / 2, 120, { align: 'center', color: PAL.ui[2] });
+    },
+  },
+
+  /* "<BRAND> presents…" with the rolled phrase and accent color. */
+  splash: {
+    enter() { Audio.play('clear'); },
+    step() {
+      if (sceneTime > 230 || (sceneTime > 20 && (Input.hit.start || Input.hit.fire || Input.any))) go(Scenes.title);
+    },
+    draw() {
+      rect('#000', 0, 0, W, H);
+      const b = Brand.current, big = b.name.length * 16 <= W - 16;
+      const reveal = Math.min(b.name.length, sceneTime >> 2); // typed on, a few frames per letter
+      const shown = b.name.slice(0, reveal).padEnd(b.name.length, ' ');
+      text(shown, W / 2, 88, { scale: big ? 2 : 1, align: 'center', color: snap9(b.accent), shadow: PAL.ui[4] });
+      if (sceneTime > b.name.length * 4 + 20) text(b.presents + '…', W / 2, 120, { align: 'center', color: PAL.ui[2] });
+    },
+  },
+
+  title: {
+    enter() { Audio.play('intro'); },
+    step() {
+      stepSnow();
+      if (Input.hit.start || Input.hit.fire) {
+        Brand.reroll(); // the gag: a new spelling every time the player enters the game
+        go(Scenes.game);
+      }
+    },
+    draw() {
+      drawNight(); drawSnow();
+      drawLogo(36);
+      text('SAVING CHRISTMAS BY ANY FORCE', W / 2, 100, { align: 'center', color: PAL.ui[1], shadow: PAL.ice[2] });
+      if ((sceneTime >> 5) & 1) text('PRESS START', W / 2, 136, { align: 'center', color: PAL.fire[6], shadow: PAL.fire[2] });
+      text('1 PLAYER', W / 2, 152, { align: 'center', color: PAL.ui[2] });
+      text(copyrightLine(), W / 2, 206, { align: 'center', pitch: 6, color: PAL.ice[2] });
+      text('EACH SOLD SEPARATELY', W / 2, 215, { align: 'center', pitch: 6, color: PAL.ice[5] });
+    },
+  },
+
+  /* Milestone 2 stand-in for the game proper: proves the loop, input,
+     sequencer and brand surfaces. Replaced by stage 1 in milestone 3. */
+  game: {
+    enter() {
+      this.x = W / 2 - 8; this.y = 150; this.msg = '';
+      Audio.play('start', 'loop');
+    },
+    step() {
+      stepSnow();
+      const dx = (Input.held.right ? 1 : 0) - (Input.held.left ? 1 : 0);
+      const dy = (Input.held.down ? 1 : 0) - (Input.held.up ? 1 : 0);
+      const speed = dx && dy ? 1.06 : 1.5; // same speed on diagonals
+      this.x = Math.max(8, Math.min(W - 24, this.x + dx * speed));
+      this.y = Math.max(112, Math.min(H - 56, this.y + dy * speed));
+      if (Input.hit.fire) Audio.sfx('psg2', 84, 0.05);
+      if (Input.hit.jump) Audio.sfx('psg3', 72, 0.08);
+      if (Input.hit.knife) Audio.sfx('fm5', 60, 0.10);
+      for (const code of Input.extra) {
+        if (code === 'Digit1') Audio.play('start', 'loop');
+        if (code === 'Digit2') Audio.play('clear', 'loop');
+        if (code === 'Digit3') go(Scenes.gameover);
+      }
+      if (Input.hit.back) go(Scenes.title);
+    },
+    draw() {
+      drawNight(); drawSnow();
+      rect(PAL.ui[4], 0, 0, W, 24); // fixed HUD strip (the VDP "window plane")
+      text('ENGINE TEST', 8, 4, { color: PAL.fire[6] });
+      text('STEP ' + String(totalSteps).padStart(6, '0'), 8, 14, { color: PAL.ui[2] });
+      text('NOW PLAYING: ' + (Audio.nowPlaying || '-').toUpperCase(), W - 8, 4, { align: 'right', color: PAL.ui[2] });
+      text(Audio.muted ? 'MUTED' : '', W - 8, 14, { align: 'right', color: PAL.ui[5] });
+
+      // Channel meters: ten voices, the whole Mega Drive sound budget.
+      const lv = Audio.levels();
+      Audio.CHANNELS.forEach((c, i) => {
+        const x = 12 + i * 30, music = !['fm5', 'psg2', 'psg3'].includes(c);
+        text(c.replace('noise', 'nse').toUpperCase(), x, 76, { pitch: 6, color: music ? PAL.ui[2] : PAL.ui[3] });
+        for (let s = 0; s < 8; s++) rect(lv[c] / 2 > s ? (s > 5 ? PAL.fire[4] : PAL.ui[6]) : PAL.ui[4], x, 68 - s * 5, 20, 4);
+      });
+
+      // Input readout
+      Input.BUTTONS.forEach((b, i) => text(b.toUpperCase(), 8 + i * 35, 88, { pitch: 6, color: Input.held[b] ? PAL.fire[6] : PAL.ui[3] }));
+
+      // Placeholder hero: a block with one hot accent, nothing more.
+      const px = this.x | 0, py = this.y | 0;
+      rect(PAL.hero[12], px, py, 16, 24); rect(PAL.hero[6], px + 2, py - 8, 12, 10); rect(PAL.hero[4], px + 12, py - 4, 3, 3);
+      text('MOVE: ARROWS  Z X C: SFX  1 2 3: STINGERS', W / 2, 197, { align: 'center', pitch: 6, color: PAL.ice[2] });
+      text('ESC: TITLE (NEW SPELLING NEXT ENTRY)   M: MUTE', W / 2, 206, { align: 'center', pitch: 6, color: PAL.ice[2] });
+      text('A RAT SAYS: "' + Brand.current.first + '."', 8, H - 8, { pitch: 6, color: PAL.ice[1] });
+      drawBrandBug();
+    },
+  },
+
+  gameover: {
+    enter() { Audio.play('gameover'); },
+    step() { if (sceneTime > 330 || (sceneTime > 60 && (Input.hit.start || Input.hit.fire))) go(Scenes.title); },
+    draw() {
+      rect('#000', 0, 0, W, H);
+      text("NOW HE'S NOT PLAYING.", W / 2, 96, { align: 'center', color: PAL.hero[3] });
+      if (sceneTime > 150) text('CAN RUDOLPH SAVE CHRISTMAS? YOU DECIDE!', W / 2, 124, { align: 'center', pitch: 6, color: PAL.ui[2] });
+      drawBrandBug();
+    },
+  },
+};
+
+/* =====================================================================
+   7. MAIN LOOP
+   Fixed 60 Hz simulation steps, decoupled from the display refresh.
+   ===================================================================== */
+let lastTime = 0, backlog = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!lastTime) lastTime = now;
+  backlog += Math.min(now - lastTime, STEP_MS * MAX_STEPS_PER_FRAME); // never spiral after a stall
+  lastTime = now;
+  while (backlog >= STEP_MS) {
+    backlog -= STEP_MS;
+    Input.sample();
+    if (Input.extra.includes('KeyM')) Audio.toggleMute();
+    if (Input.any) Audio.unlock();
+    scene.step();
+    sceneTime++; totalSteps++;
+  }
+  Audio.update();
+  scene.draw();
+}
+go(Scenes.boot);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
