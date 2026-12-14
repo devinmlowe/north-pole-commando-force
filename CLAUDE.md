@@ -53,3 +53,41 @@ Project conventions for anyone (human or agent) working in this repo.
 `index.html` sections in order, each with a banner comment: config/palettes, brand gag,
 input, audio (PSG/FM sequencer + embedded note JSON), sprite tables, level data,
 entities, scenes, main loop.
+
+## The agent pipeline (GitHub)
+
+Issues on GitHub are built by the fleet's scheduled tasks. This section
+covers that route; the hard constraints above hold for it too.
+
+- A pipeline change lands through a pull request on GitHub, squash-merged;
+  its title, a Conventional Commit, becomes the commit (`pr-title`). Its
+  branch is `claude/issue-<n>-<slug>`, not a milestone branch.
+- Required checks: `agent-review`, `pr-title`. `test`
+  (`.github/workflows/ci.yml`) runs too and joins them once it has gone
+  green on `main`.
+- Merge mode is `owner` (`factory.config.yml`): a session gets a pull
+  request clean and ready, and the owner merges it. `.github/` always
+  waits for the owner.
+- `node --test "tests/*.test.mjs"` runs the tests (Node 22, standard
+  library only). They hold the single-file, offline rule and skip until
+  `index.html` exists.
+- A cloud session has no private reference repository and no LilyPond or
+  FluidSynth. Work that needs either is parked for the owner.
+
+## Fleet factory
+
+This project takes its agent pipeline from the factory, the git submodule
+`.factory/` (devinmlowe/cloud-factory), pinned to one commit. The fleet's
+scheduled tasks reach this project through the factory's `guides/run.md`.
+Before any pipeline task, run `git submodule update --init .factory` and
+read `.factory/FLEET.md`: it holds the rules every project shares and the read
+order (factory guide, then `.factory-local/` overlay, then this file).
+This file and the overlays may add restrictions, never relax the factory's.
+
+- Project settings for the pipeline: `factory.config.yml`.
+- Project-only rules and learnings: `.factory-local/`.
+- Never edit `.factory/` here. A factory change is a pull request to
+  cloud-factory; it reaches this project through a `chore: bump factory`
+  pull request.
+- Files under `.github/` that start with "Synced from cloud-factory" are
+  written by `node .factory/tools/sync.mjs`. Change them in the factory.

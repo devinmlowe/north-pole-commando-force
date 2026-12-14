@@ -1,0 +1,45 @@
+# Synced from cloud-factory (ci/workflows/pr-title.yml) by tools/sync.mjs. Edit it in the factory, not here.
+name: PR title
+
+# Pull requests squash-merge, and the pull request's title becomes the commit
+# on main (and, in a project that releases, what git-cliff reads). So the
+# title must be a Conventional Commit:
+#
+#   type(optional scope)!: description
+#
+# fix -> patch release, feat -> minor, "!" -> major. The squash commit's
+# message is blank, so a "BREAKING CHANGE:" footer in the description never
+# reaches main: the "!" in the title is the only way to mark a breaking
+# change. chore, ci, docs, test, build, style, refactor, perf and revert are
+# allowed and release nothing on their own. Editing the title re-runs this
+# check.
+#
+# It reads only the title from the event, checks out nothing and holds no
+# secret, so plain pull_request is enough.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the title is a Conventional Commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()]+\))?!?: [^[:space:]].*$'
+          if printf '%s' "$TITLE" | grep -Eq "$pattern"; then
+            echo "OK: $TITLE"
+          else
+            echo "::error title=PR title is not a Conventional Commit::\"$TITLE\" should look like \"fix: the export button works on Safari\" or \"feat(api)!: ...\". Allowed types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert."
+            exit 1
+          fi
