@@ -1,8 +1,8 @@
 # NORTH POLE! COMMANDO FORCE — Game Specification
 
-> **One line:** *Rambo 3* (Sega, 1989) as a NES-era licensed game of a 1984
-> Rankin/Bass-style toy line nobody remembers — because it never existed.
-> Rudolph is the commando. Christmas is at stake.
+> **One line:** *Rambo 3* (Sega, 1989) as a Nintendo Entertainment System
+> (NES)-era licensed game of a 1984 Rankin/Bass-style toy line nobody remembers —
+> because it never existed. Rudolph is the commando. Christmas is at stake.
 
 This spec is the contract for the game's implementation. Claude Code generates
 the engine and assets against this document. Raw source material (thread
@@ -14,7 +14,8 @@ transcript, the nine parody images, per-image vision analysis) lives in the
 ## 1. Concept
 
 Rankin/Bass stop-motion holiday characters dropped into a gritty 1980s
-action-movie world. The game presents itself as the NES/SNES-era licensed tie-in
+action-movie world. The game presents itself as the NES/Super Nintendo
+Entertainment System (SNES)-era licensed tie-in
 to the fictional **"NORTH POLE COMMANDO FORCE"** toy line from
 "Rankin/Bass Toys" — blister-card menus, "$4.99", "AGES 4 AND UP",
 "BATTERIES NOT INCLUDED", "EACH SOLD SEPARATELY", "©1984" everywhere. The joke
@@ -60,7 +61,8 @@ browser, exactly one file opened from disk or served statically.
   snowball bazooka (limited-ammo pickup). Bell bandolier = ammo/armor pickup.
 - **Nose Flash (special):** chargeable screen-wide stun, doubles as a light
   source in dark sections. Meter justified by the toy line's
-  "BATTERIES NOT INCLUDED" joke — the HUD meter is literally a battery.
+  "BATTERIES NOT INCLUDED" joke — the heads-up display (HUD) meter is literally
+  a battery.
 - **Support cast (NPCs / cutscene / optional co-op):** Yukon Cornelius
   (pickaxe, revolver, dynamite — demolition expert), Hermey the Elf (combat
   medic, dental pliers, repairs), Commando Santa (M16, radio — calls a sleigh
@@ -68,7 +70,8 @@ browser, exactly one file opened from disk or served statically.
 - **Enemies:** rogue elves, wind-up attack toys, toy soldiers, turrets, and the
   recurring giant boss **Bumble the Abominable Snowmonster** — "Deluxe 9-inch
   enemy combatant", two-phase fight: chained (club/flail, slow heavy melee) →
-  enraged at ~50% HP (battle-damaged head, speed up, roar shockwave that stuns).
+  enraged at ~50% health points (HP) (battle-damaged head, speed up, roar
+  shockwave that stuns).
 - **Stages:** 1) Snowbound Perimeter (pine forest, watchtowers, landmines under
   snow) → 2) Burning Toy Factory (conveyors, molten vats, breakable catwalks)
   → 3) Fort North Pole (palisades, searchlights that spawn waves, missile
@@ -90,8 +93,9 @@ browser, exactly one file opened from disk or served statically.
   animation cycles evoke 12-frames-per-second puppet animation; screen shake
   and heavy spark/ember particles on explosions.
 - **UI/HUD:** toy-blister-card visual language. Health = candy canes; ammo =
-  bell icons; special meter = battery. Comic sfx callouts ("BLAM!", "CRASH!",
-  "KABOOM!") as sprite pops. Chiseled gold 3-D metallic title logo.
+  bell icons; special meter = battery. Comic sound-effects (sfx) callouts
+  ("BLAM!", "CRASH!", "KABOOM!") as sprite pops. Chiseled gold 3-D metallic
+  title logo.
 - **Attract mode:** recreate the 1984 commercial storyboard (see reference repo,
   `analysis/vision-analysis.md` §IMG_7627) — kids on a living-room rug, Bumble
   bursting the fort gates, a hand pressing Rudolph's nose button, the squad
@@ -119,11 +123,11 @@ NEVER  = ['benchmade']   # the one spelling it must never land on
 
 Name = `ONSET + V1 + CODA + second`, weighted lists verbatim. Mostly one word;
 sometimes two words; sometimes it forgets its capital (~20% / ~36% split as in
-the original). Support a `?brand=Whatever` URL pin (sanitized, max 24 chars,
-and asking for the real knife company's name silently gets today's roll
-instead). A rat says the first word up to its "m": "bonch." — keep a
-`first`-word derivative for in-world text if the game has one. Accent colors
-and "presents" variants ("regrets to present", "presents (quality since
+the original). Support a `?brand=Whatever` Uniform Resource Locator (URL) pin
+(sanitized, max 24 chars, and asking for the real knife company's name silently
+gets today's roll instead). A rat says the first word up to its "m": "bonch." —
+keep a `first`-word derivative for in-world text if the game has one. Accent
+colors and "presents" variants ("regrets to present", "presents (quality since
 Tuesday)", etc.) come along too. See `docs/brand-gag.md` for the full contract.
 
 ## 6. Theme music
@@ -139,15 +143,17 @@ FORCE!"), verse, announcer tag, bright outro tag.
 
 1. Compose in LilyPond (`.ly`): full arrangement — intro, main loop, stinger
    cuts — as the single source of truth.
-2. Compile to **engraved score PDF + MIDI** from the same source.
+2. Compile to **engraved score Portable Document Format (PDF) + Musical
+   Instrument Digital Interface (MIDI)** from the same source.
 3. **"Real" version:** full-band render from the MIDI (synthesized
    instruments, actual-instrument recording later). Toolchain decision
-   (fluidsynth/soundfonts vs. Apple DLS vs. others on macOS arm64) is being
-   researched — see the LilyPond-workflow research stream; pick the recommended
-   toolchain, don't improvise two.
+   (fluidsynth/soundfonts vs. Apple Downloadable Sounds (DLS) vs. others on
+   macOS arm64) is being researched — see the LilyPond-workflow research
+   stream; pick the recommended toolchain, don't improvise two.
 4. **16-bit version:** era-appropriate chiptune arrangement of the same score
-   (FM/PSG synthesis à la Sega Genesis YM2612-era, tight loop lengths) — this
-   is the one that actually ships **in the game**.
+   (frequency-modulation (FM)/programmable sound generator (PSG) synthesis à la
+   Sega Genesis YM2612-era, tight loop lengths) — this is the one that actually
+   ships **in the game**.
 5. **In-game:** the 16-bit arrangement is sequenced in Web Audio (no audio
    files — note/frequency/duration tables or equivalent compact encoding).
    MIDI is retained in the repo for the future live-instrument cut.
@@ -175,3 +181,22 @@ assets-src/         # sprite/art sources used to build embedded assets (if any)
   HTML, brand gag), not code or art.
 - No online features, no accounts, no network calls at runtime.
 - No spell-checker for the developer's name. That's the point.
+
+## Acronyms
+
+| Acronym | Full phrase |
+|---|---|
+| DLS | Downloadable Sounds (Apple/CoreMIDI soundfont format) |
+| FM | Frequency Modulation (synthesis) |
+| HP | Health Points |
+| HUD | Heads-Up Display |
+| MIDI | Musical Instrument Digital Interface |
+| NES | Nintendo Entertainment System |
+| NPC | Non-Player Character |
+| PDF | Portable Document Format |
+| PSG | Programmable Sound Generator |
+| SNES | Super Nintendo Entertainment System |
+| sfx | Sound Effects |
+| UI | User Interface |
+| URL | Uniform Resource Locator |
+| YM2612 | Yamaha OPN2 six-channel FM sound chip (Sega Genesis) |

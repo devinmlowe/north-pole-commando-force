@@ -2,7 +2,8 @@
 
 **Rule:** the studio/publisher name is spelled differently **every time the
 player enters the game**, and every surface that mentions the studio — splash
-screen, title screen, credits, © line, HUD bug, posters — uses that session's
+screen, title screen, credits, © line, heads-up display (HUD) bug, posters —
+uses that session's
 spelling. This is the same gag as Dustin Simulator, same variation family,
 ported per user direction ("same variations of Bonchmade as before").
 
