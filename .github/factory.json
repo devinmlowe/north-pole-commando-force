@@ -7,9 +7,7 @@
     "owner": "devinmlowe"
   },
   "review": {
-    "owner_paths": [
-      "SPEC.md"
-    ],
+    "owner_paths": [],
     "protected_sections": [
       {
         "glob": ".factory-local/*.md",

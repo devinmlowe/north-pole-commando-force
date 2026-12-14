@@ -11,10 +11,11 @@ Read after `.factory/guides/triage-deep.md`. Adds to it; never relaxes it.
 
 Settled or not, these wait for the owner:
 
-- An issue that needs `SPEC.md` changed, or that contradicts it.
+- An issue that contradicts `SPEC.md`, or reverses a decision in it.
 - An issue that needs material from the private reference repository.
-- Composing or arranging the music (`music/`): the composer owns it.
-  Sequencing a finished arrangement in the game is ordinary work.
+- An issue that needs the music rebuilt (`music/build.sh`: LilyPond,
+  FluidSynth) or recomposed. Sequencing the existing
+  `music/build/npcf-notes.json` in the game is ordinary work.
 
 ## Never
 

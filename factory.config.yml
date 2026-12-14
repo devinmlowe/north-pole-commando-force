@@ -30,8 +30,7 @@ merge:
   # Sessions get a pull request clean and ready; the owner merges. Move to
   # auto once the game has tests of its behaviour.
   mode: owner
-  owner_paths:
-    - SPEC.md
+  owner_paths: []
   protected_sections:
     - glob: .factory-local/*.md
       heading: Never
