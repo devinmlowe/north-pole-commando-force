@@ -1,0 +1,93 @@
+[
+ {
+  "index": "vocal_6725_9734",
+  "language": "English",
+  "time": [
+   6725,
+   9734
+  ],
+  "duration": "0.150 0.208 0.208 0.208 0.417 0.208 0.208 0.208 0.417 0.208 0.417 0.150",
+  "text": "<SP> deep in the snow where the icy icy winds blow <SP>",
+  "phoneme": "<SP> en_D-IY1-P en_IH0-N en_DH-AH0 en_S-N-OW1 en_W-EH1-R en_DH-AH0 en_AY1-S-IY0 en_AY1-S-IY0 en_W-IH1-N-D-Z en_B-L-OW1 <SP>",
+  "note_pitch": "0 64 64 64 67 69 67 69 71 69 67 0",
+  "note_type": "1 2 2 2 2 2 2 2 3 2 2 1"
+ },
+ {
+  "index": "vocal_10058_19734",
+  "language": "English",
+  "time": [
+   10058,
+   19734
+  ],
+  "duration": "0.150 0.104 0.104 0.208 0.208 0.208 0.208 0.417 0.208 0.208 0.208 0.208 0.417 0.417 0.208 0.208 0.208 0.208 0.208 0.208 0.417 0.208 0.208 0.208 0.208 0.833 0.208 0.208 0.208 0.417 0.208 0.208 0.208 0.208 0.208 0.833 0.150",
+  "text": "<SP> there's a hero hero on patrol patrol with a tactical tactical tactical glow <SP> they wouldn't wouldn't let him play in their reindeer reindeer games <SP> now he's locked loaded loaded and taking taking names <SP>",
+  "phoneme": "<SP> en_DH-EH1-R-Z en_AH0 en_HH-IH1-R-OW0 en_HH-IH1-R-OW0 en_AA1-N en_P-AH0-T-R-OW1-L en_P-AH0-T-R-OW1-L en_W-IH1-DH en_AH0 en_T-AE1-K-T-IH0-K-AH0-L en_T-AE1-K-T-IH0-K-AH0-L en_T-AE1-K-T-IH0-K-AH0-L en_G-L-OW1 <SP> en_DH-EY1 en_W-UH1-D-AH0-N-T en_W-UH1-D-AH0-N-T en_L-EH1-T en_HH-IH1-M en_P-L-EY1 en_IH0-N en_DH-EH1-R en_R-EY1-N-D-IH2-R en_R-EY1-N-D-IH2-R en_G-EY1-M-Z <SP> en_N-AW1 en_HH-IY1-Z en_L-AA1-K-T en_L-OW1-D-AH0-D en_L-OW1-D-AH0-D en_AH0-N-D en_T-EY1-K-IH0-NG en_T-EY1-K-IH0-NG en_N-EY1-M-Z <SP>",
+  "note_pitch": "0 67 67 69 71 71 69 67 66 67 69 71 72 71 0 72 72 72 72 71 69 69 71 72 74 76 0 74 74 74 71 71 67 69 71 64 0",
+  "note_type": "1 2 2 2 3 2 2 3 2 2 2 3 3 2 1 2 2 3 2 2 2 2 2 2 3 2 1 2 2 2 2 3 2 2 3 2 1"
+ },
+ {
+  "index": "vocal_19850_22233",
+  "language": "English",
+  "time": [
+   19850,
+   22233
+  ],
+  "duration": "0.150 0.417 0.417 0.208 0.208 0.208 0.208 0.417 0.150",
+  "text": "<SP> north pole <SP> commando commando commando force <SP>",
+  "phoneme": "<SP> en_N-AO1-R-TH en_P-OW1-L <SP> en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_F-AO1-R-S <SP>",
+  "note_pitch": "0 76 76 0 74 74 76 79 0",
+  "note_type": "1 2 2 1 2 3 3 2 1"
+ },
+ {
+  "index": "vocal_23392_29733",
+  "language": "English",
+  "time": [
+   23392,
+   29733
+  ],
+  "duration": "0.150 0.208 0.208 0.208 0.417 0.208 0.208 0.208 1.458 0.208 0.104 0.104 0.208 0.208 0.208 0.208 0.417 0.208 0.208 0.208 0.208 0.417 0.150",
+  "text": "<SP> saving saving christmas christmas by any any force <SP> with yukon yukon cornelius cornelius cornelius cornelius and hermey hermey the elf <SP>",
+  "phoneme": "<SP> en_S-EY1-V-IH0-NG en_S-EY1-V-IH0-NG en_K-R-IH1-S-M-AH0-S en_K-R-IH1-S-M-AH0-S en_B-AY1 en_EH1-N-IY0 en_EH1-N-IY0 en_F-AO1-R-S <SP> en_W-IH1-DH en_Y-UW1-K-AA2-N en_Y-UW1-K-AA2-N en_K-AO0-R-N-IY1-L-Y-AH0-S en_K-AO0-R-N-IY1-L-Y-AH0-S en_K-AO0-R-N-IY1-L-Y-AH0-S en_K-AO0-R-N-IY1-L-Y-AH0-S en_AH0-N-D en_HH-ER1-M-IY0 en_HH-ER1-M-IY0 en_DH-AH0 en_EH1-L-F <SP>",
+  "note_pitch": "0 67 67 69 71 71 72 74 76 0 64 64 64 64 67 67 69 69 69 71 69 67 0",
+  "note_type": "1 2 3 2 3 2 2 3 2 1 2 2 3 2 3 3 3 2 2 3 2 2 1"
+ },
+ {
+  "index": "vocal_30058_39734",
+  "language": "English",
+  "time": [
+   30058,
+   39734
+  ],
+  "duration": "0.150 0.104 0.104 0.208 0.208 0.208 0.208 0.417 0.208 0.208 0.417 0.833 0.208 0.208 0.208 0.208 0.208 0.208 0.417 0.208 0.208 0.208 0.208 0.833 0.208 0.208 0.208 0.208 0.417 0.208 0.208 0.208 0.208 0.833 0.150",
+  "text": "<SP> and commando commando commando santa santa off the workshop workshop shelf <SP> watch the giant giant bumble bumble bust right through the gate <SP> press rudolph's rudolph's nose before before it's too late <SP>",
+  "phoneme": "<SP> en_AH0-N-D en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_S-AE1-N-T-AH0 en_S-AE1-N-T-AH0 en_AO1-F en_DH-AH0 en_W-ER1-K-SH-AA2-P en_W-ER1-K-SH-AA2-P en_SH-EH1-L-F <SP> en_W-AA1-CH en_DH-AH0 en_JH-AY1-AH0-N-T en_JH-AY1-AH0-N-T en_B-AH1-M-B-AH0-L en_B-AH1-M-B-AH0-L en_B-AH1-S-T en_R-AY1-T en_TH-R-UW1 en_DH-AH0 en_G-EY1-T <SP> en_P-R-EH1-S en_R-UW1-D-AA0-L-F-S en_R-UW1-D-AA0-L-F-S en_N-OW1-Z en_B-IH0-F-AO1-R en_B-IH0-F-AO1-R en_IH1-T-S en_T-UW1 en_L-EY1-T <SP>",
+  "note_pitch": "0 67 67 69 71 71 69 67 66 67 69 71 0 72 72 72 72 71 69 69 71 72 74 76 0 74 74 74 74 71 67 69 71 64 0",
+  "note_type": "1 2 2 3 3 2 3 2 2 2 3 2 1 2 2 2 3 2 3 2 2 2 2 2 1 2 2 3 2 2 3 2 2 2 1"
+ },
+ {
+  "index": "vocal_39850_42233",
+  "language": "English",
+  "time": [
+   39850,
+   42233
+  ],
+  "duration": "0.150 0.417 0.417 0.208 0.208 0.208 0.208 0.417 0.150",
+  "text": "<SP> north pole <SP> commando commando commando force <SP>",
+  "phoneme": "<SP> en_N-AO1-R-TH en_P-OW1-L <SP> en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_F-AO1-R-S <SP>",
+  "note_pitch": "0 76 76 0 74 74 76 79 0",
+  "note_type": "1 2 2 1 2 3 3 2 1"
+ },
+ {
+  "index": "vocal_53183_58483",
+  "language": "English",
+  "time": [
+   53183,
+   58483
+  ],
+  "duration": "0.150 0.208 0.208 0.208 0.208 0.208 0.625 0.208 0.208 0.208 0.208 0.208 0.417 0.208 0.208 1.458 0.150",
+  "text": "<SP> north pole commando commando commando force <SP> the battle battle for christmas christmas begins begins <SP>",
+  "phoneme": "<SP> en_N-AO1-R-TH en_P-OW1-L en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_F-AO1-R-S <SP> en_DH-AH0 en_B-AE1-T-AH0-L en_B-AE1-T-AH0-L en_F-AO1-R en_K-R-IH1-S-M-AH0-S en_K-R-IH1-S-M-AH0-S en_B-IH0-G-IH1-N-Z en_B-IH0-G-IH1-N-Z <SP>",
+  "note_pitch": "0 67 67 69 71 69 71 0 72 72 72 74 74 74 78 80 0",
+  "note_type": "1 2 2 2 3 3 2 1 2 2 3 2 2 3 2 3 1"
+ }
+]
