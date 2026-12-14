@@ -1,0 +1,1 @@
+This is the music workbench. The composer owns this from the working files onward. The brief is currently in SPEC.md §6 (Kung Fury-inspired theme, LilyPond as the source of truth). Toolchain recommendations will be filed here when the research stream lands.
