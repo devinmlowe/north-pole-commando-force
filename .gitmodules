@@ -1,0 +1,3 @@
+[submodule ".factory"]
+	path = .factory
+	url = ../cloud-factory.git

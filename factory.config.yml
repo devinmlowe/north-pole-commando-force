@@ -1,0 +1,70 @@
+# North Pole Commando Force's settings for the shared pipeline in .factory/
+# (devinmlowe/cloud-factory). .factory/templates/factory.config.yml explains
+# each key. After changing this file, run `node .factory/tools/sync.mjs` and
+# commit what it writes; a change under .github/ is merged by the owner.
+version: 1
+
+project:
+  repo: devinmlowe/north-pole-commando-force
+  name: North Pole Commando Force
+  blurb: a single-HTML-file run-and-gun browser game (hand-written vanilla JavaScript, canvas 2D, Web Audio)
+  owner: devinmlowe
+  default_branch: main
+  timezone: America/Chicago
+  # The fleet's tasks run every project in one session, in Dustin's environment.
+  environment: dustin-sim
+
+# The game is one index.html with no build step and no dependencies
+# (SPEC.md, section 2), so there is nothing to set up or build. The test
+# holds the single-file, offline rule; it skips until index.html exists.
+commands:
+  test: node --test "tests/*.test.mjs"
+
+# Required checks on main. Add `test` (.github/workflows/ci.yml) once it has
+# gone green there, then run the sync again for the ruleset.
+checks: [agent-review, pr-title]
+
+branch: claude/issue-<n>-<slug>
+
+merge:
+  # Sessions get a pull request clean and ready; the owner merges. Move to
+  # auto once the game has tests of its behaviour.
+  mode: owner
+  owner_paths:
+    - SPEC.md
+  protected_sections:
+    - glob: .factory-local/*.md
+      heading: Never
+
+pipeline:
+  tasks: [triage, dispatch, dispatch-on-park, work, docs-audit, retro]
+  quiet_hours: 6
+  pause_at_parked: 2
+
+triage:
+  areas:
+    - name: gameplay
+      about: stages, enemies, bosses, weapons, pickups, lives, co-op
+    - name: graphics
+      about: sprites, palettes, parallax, particles, HUD, menus
+    - name: audio
+      about: the theme music, the sequencer, sound effects
+    - name: controls
+      about: keyboard, gamepad, touch, movement and aiming
+    - name: brand-gag
+      about: the studio name spelled differently every session
+    - name: performance
+      about: speed, loading, crashes from load
+  markers: []
+
+ci:
+  workflows: [agent-review, pr-title, issue-triage]
+  changes: false
+  docs_paths: '^docs/|^music/|\.md$'
+  ruleset: true
+
+labels:
+  extra: []
+
+skills: true
+releases: none

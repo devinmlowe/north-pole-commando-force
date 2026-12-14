@@ -1,0 +1,51 @@
+# Synced from cloud-factory (ci/workflows/issue-triage.yml) by tools/sync.mjs. Edit it in the factory, not here.
+name: Issue triage
+
+# A model gives each new issue a first read: labels, a one-line summary, what
+# is missing, a possible duplicate. See .github/scripts/issue-triage.mjs for
+# what it may and may not do.
+#
+# `issues` workflows always run from main, and nothing here checks out or
+# runs anything the reporter wrote.
+on:
+  issues:
+    types: [opened, reopened]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to triage again
+        required: true
+        type: number
+
+concurrency:
+  group: issue-triage-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  triage:
+    name: triage
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - run: node .github/scripts/issue-triage.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Optional repository variables; the script has defaults.
+          TRIAGE_MODEL: ${{ vars.TRIAGE_MODEL }}
+          REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}
+          TRIAGE_REASONING: ${{ vars.TRIAGE_REASONING }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue }}

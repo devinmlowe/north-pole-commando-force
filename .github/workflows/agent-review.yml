@@ -1,0 +1,49 @@
+# Synced from cloud-factory (ci/workflows/agent-review.yml) by tools/sync.mjs. Edit it in the factory, not here.
+name: Agent review
+
+# `agent-review` is a required check on main. A model reads the pull request's
+# diff and the job passes or fails on what it finds. The script is shared by
+# every project through cloud-factory; the project's own part is
+# .github/review-guidelines.md and the review section of .github/factory.json.
+#
+# pull_request_target, so this file, the script and the guidelines all come
+# from main: a pull request cannot rewrite its own reviewer. In exchange the
+# job holds a secret, so it must never check out or run anything from the pull
+# request. It reads the diff through the API, as text.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  agent-review:
+    name: agent-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # The base branch, never the pull request's head.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - run: node .github/scripts/agent-review.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Optional repository variables; the script has defaults.
+          REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}
+          REVIEW_REASONING: ${{ vars.REVIEW_REASONING }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}

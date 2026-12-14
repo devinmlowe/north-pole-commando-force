@@ -1,0 +1,52 @@
+{
+  "_note": "Synced from cloud-factory by tools/sync.mjs from factory.config.yml. Edit the config, then run the sync.",
+  "project": {
+    "repo": "devinmlowe/north-pole-commando-force",
+    "name": "North Pole Commando Force",
+    "blurb": "a single-HTML-file run-and-gun browser game (hand-written vanilla JavaScript, canvas 2D, Web Audio)",
+    "owner": "devinmlowe"
+  },
+  "review": {
+    "owner_paths": [
+      "SPEC.md"
+    ],
+    "protected_sections": [
+      {
+        "glob": ".factory-local/*.md",
+        "heading": "Never"
+      }
+    ]
+  },
+  "triage": {
+    "areas": [
+      {
+        "name": "gameplay",
+        "about": "stages, enemies, bosses, weapons, pickups, lives, co-op"
+      },
+      {
+        "name": "graphics",
+        "about": "sprites, palettes, parallax, particles, HUD, menus"
+      },
+      {
+        "name": "audio",
+        "about": "the theme music, the sequencer, sound effects"
+      },
+      {
+        "name": "controls",
+        "about": "keyboard, gamepad, touch, movement and aiming"
+      },
+      {
+        "name": "brand-gag",
+        "about": "the studio name spelled differently every session"
+      },
+      {
+        "name": "performance",
+        "about": "speed, loading, crashes from load"
+      }
+    ],
+    "markers": []
+  },
+  "ci": {
+    "docs_paths": "^docs/|^music/|\\.md$"
+  }
+}
