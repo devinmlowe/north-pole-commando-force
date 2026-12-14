@@ -27,6 +27,7 @@ OVERRIDES = {"rudolph's": "en_R-UW1-D-AA0-L-F-S"}
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--transpose", type=int, default=0, help="semitones to shift the written melody")
+    ap.add_argument("--top", type=int, default=77, help="highest MIDI note sung as written (default F5)")
     args = ap.parse_args()
     notes = json.loads((MUSIC / "build/npcf-vox.json").read_text())["notes"]
     g2p = G2p()
@@ -65,6 +66,10 @@ def main():
                 if gap > 0:
                     text.append("<SP>"); phon.append("<SP>"); pitch.append(0); ntype.append(1); dur.append(gap)
         text.append("<SP>"); phon.append("<SP>"); pitch.append(0); ntype.append(1); dur.append(PAD)
+        # Phrases that climb past the singer's comfortable top are sung an octave
+        # down: the model otherwise drops single high notes by itself, mid-phrase.
+        if max(pitch) > args.top:
+            pitch = [p - 12 if p else 0 for p in pitch]
         start_ms = round(t0 * 1000)
         end_ms = round((t0 + sum(dur)) * 1000)
         segments.append({
