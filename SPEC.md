@@ -179,9 +179,15 @@ FORCE!"), verse, announcer tag, bright outro tag.
    (frequency-modulation (FM)/programmable sound generator (PSG) synthesis à la
    Sega Genesis YM2612-era, tight loop lengths) — this is the one that actually
    ships **in the game**.
+
 5. **In-game:** the 16-bit arrangement is sequenced in Web Audio (no audio
    files — note/frequency/duration tables or equivalent compact encoding).
    MIDI is retained in the repo for the future live-instrument cut.
+
+**Legal red line (per the parody-law brief, reference repo):** zero melodic or
+lyric quotation of the 1949 "Rudolph the Red-Nosed Reindeer" song, and no
+recognizable melodic phrase from any specific protected track. Genre and style
+are free; the melody and lyrics must be entirely original.
 
 **Milestone 1 decisions (2026-12-14, refines the pipeline above):**
 
