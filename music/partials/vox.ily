@@ -36,7 +36,7 @@ voxBreak = { R1*2 }
 
 voxAnnouncer = {
   r1^\markup \override #'(line-width . 72) \small \italic \wordwrap-string
-    #"Fast-talking toy announcer over the fading riff: “Rudolph, Yukon, Hermey, Commando Santa, and the Deluxe 9-inch Abominable Snowmonster — each sold separately. Batteries not included. From Rankin/Bass Toys!”"
+    #"Fast-talking toy announcer over the fading riff: “Rudolph, Yukon, Hermey, Commando Santa, and the Deluxe 9-inch Abominable Snowmonster — each sold separately. Batteries not included. From Rankle/Bass Toys!”"
   r1 r1 r1
 }
 
