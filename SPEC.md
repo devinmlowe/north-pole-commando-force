@@ -5,9 +5,19 @@
 > because it never existed. Rudolph is the commando. Christmas is at stake.
 
 This spec is the contract for the game's implementation. Claude Code generates
-the engine and assets against this document. Raw source material (thread
-transcript, the nine parody images, per-image vision analysis) lives in the
-**private reference repo**: `north-pole-commando-force-reference`.
+the engine and assets against this document. Raw source material lives in the
+**private reference repo**: `north-pole-commando-force-reference` — the thread
+transcript, the nine parody images, per-image vision analysis
+(`analysis/vision-analysis.md`), and the completed research sweeps
+(`research/source-sweep.md` + `rudolph-1964-sweep.md` + `rambo3-1989-sweep.md`).
+The music toolchain decision is in this repo at
+`music/npcf-lilypond-toolchain-brief.md`.
+
+**Engine (SPEC standing rule, defaulted 2026-12-14 — Devin can override):** hand-written vanilla JavaScript engine
+in the single HTML file — no Phaser or other libraries, even though the source
+sweep recommended Phaser. Honor the 1989 Sega VDP ruleset in spirit: 8×8-tile
+thinking, 4 palettes × 15 colors, ~20 sprites per scanline restraint, fixed
+window-plane for HUD strips, multi-sprite composites for bosses.
 
 ---
 
@@ -53,8 +63,23 @@ browser, exactly one file opened from disk or served statically.
 
 ## 3. Gameplay
 
-- **Genre:** side-scrolling run-and-gun, 8-way aiming, jump, crouch, melee.
-  2-player local co-op where the engine can support it.
+- **Genre (hybrid, per Devin 2026-12-14):** **side-scrolling run-and-gun stages**
+  as the campaign spine — 8-way aiming, jump, crouch, melee — interleaved with
+  **top-down "sweep" sections** in the Rambo III (Mega Drive) idiom: 8-way
+  movement with free backtracking through right-angled compounds, and the
+  signature **standing auto-sweep** (fire while moving = straight shot; fire
+  while standing = left-to-right machine-gun wave). Boss duels in the sweep
+  sections flip perspective **behind the hero** for charged-bow duels — the
+  natural home of the Sleigh-Copter and the two-phase chained Bumble.
+- **Rambo III mechanics to honor** (per the source sweep, reference repo
+  `research/rambo3-1989-sweep.md`): one-hit kills with lives + respawn
+  invulnerability in the top-down sections; **knife kills feed the economy**
+  (best drops + escalating score — safe gun play starves the player); objective
+  gates (rescue the elves / destroy the stockpiles) with an alarm-and-escape
+  enemy flood beat; all weapons carried from the start, no weapon-progression
+  ladder; slow, dodgeable enemy bullets.
+- 2-player local co-op where the engine can support it (alternating turns is
+  era-legitimate if simultaneous is too heavy).
 - **Player:** Rudolph — red bandana, torn olive tactical vest, sleigh-bell
   bandolier, glowing nose. Run, jump, shoot, knife melee.
 - **Primary weapons:** candy-cane bow (explosive-tipped arrows), combat knife,
