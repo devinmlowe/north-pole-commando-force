@@ -35,7 +35,7 @@
   "duration": "0.150 0.417 0.417 0.208 0.208 0.208 0.208 0.417 0.150",
   "text": "<SP> north pole <SP> commando commando commando force <SP>",
   "phoneme": "<SP> en_N-AO1-R-TH en_P-OW1-L <SP> en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_F-AO1-R-S <SP>",
-  "note_pitch": "0 76 76 0 74 74 76 79 0",
+  "note_pitch": "0 64 64 0 62 62 64 67 0",
   "note_type": "1 2 2 1 2 3 3 2 1"
  },
  {
@@ -74,7 +74,7 @@
   "duration": "0.150 0.417 0.417 0.208 0.208 0.208 0.208 0.417 0.150",
   "text": "<SP> north pole <SP> commando commando commando force <SP>",
   "phoneme": "<SP> en_N-AO1-R-TH en_P-OW1-L <SP> en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_F-AO1-R-S <SP>",
-  "note_pitch": "0 76 76 0 74 74 76 79 0",
+  "note_pitch": "0 64 64 0 62 62 64 67 0",
   "note_type": "1 2 2 1 2 3 3 2 1"
  },
  {
@@ -87,7 +87,7 @@
   "duration": "0.150 0.208 0.208 0.208 0.208 0.208 0.625 0.208 0.208 0.208 0.208 0.208 0.417 0.208 0.208 1.458 0.150",
   "text": "<SP> north pole commando commando commando force <SP> the battle battle for christmas christmas begins begins <SP>",
   "phoneme": "<SP> en_N-AO1-R-TH en_P-OW1-L en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_K-AH0-M-AE1-N-D-OW2 en_F-AO1-R-S <SP> en_DH-AH0 en_B-AE1-T-AH0-L en_B-AE1-T-AH0-L en_F-AO1-R en_K-R-IH1-S-M-AH0-S en_K-R-IH1-S-M-AH0-S en_B-IH0-G-IH1-N-Z en_B-IH0-G-IH1-N-Z <SP>",
-  "note_pitch": "0 67 67 69 71 69 71 0 72 72 72 74 74 74 78 80 0",
+  "note_pitch": "0 55 55 57 59 57 59 0 60 60 60 62 62 62 66 68 0",
   "note_type": "1 2 2 2 3 3 2 1 2 2 3 2 2 3 2 3 1"
  }
 ]
