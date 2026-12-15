@@ -251,6 +251,12 @@ music/              # LilyPond source of truth + build.sh
 assets-src/         # sprite/art sources used to build embedded assets (if any)
 ```
 
+Cast sprites (decided 2026-12-15) live in `assets-src/sprites/`: seven characters with a 4-frame walk
+in 8 directions, Mega Drive sizes (32×48, Bumble 64×96), built from shape sources by
+`assets-src/sprites/src/build.py`. They use two of the four palettes: `hero` (Rudolph, Santa) and
+`foes` (Yukon, Hermey, elves, toy soldiers, Bumble), leaving the world palette and one more for fire
+and the HUD.
+
 ## 8. Non-goals
 
 - No engine work in the scaffold — Claude Code generates it (Devin kicks it
