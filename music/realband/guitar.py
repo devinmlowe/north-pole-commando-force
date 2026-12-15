@@ -214,16 +214,48 @@ def sixth_above(note, scale=E_MINOR):
     return note + 9
 
 
-def harmony_part(events):
+def harmony_part(events, tpb=384):
     """The lead line moved up a diatonic sixth. A harmony note that would land
     above the guitar samples' range drops an octave, so there it sits a third
-    below the melody instead (a sixth inverted)."""
+    below the melody instead (a sixth inverted).
+
+    Twin-lead convention: the parallel motion converges on sustained
+    phrase-final notes (note held >= a quarter and followed by >= a beat of
+    silence) — the harmony snaps to the melody an octave below, so cadences
+    land together instead of drifting."""
     out = []
-    for t, m in events:
+    notes = []  # (idx_on, idx_off, pitch)
+    open_n = {}
+    for i, (t, m) in enumerate(events):
+        if m.type == "note_on" and getattr(m, "velocity", 0) > 0:
+            open_n[m.note] = i
+        elif m.type in ("note_off", "note_on") and m.note in open_n:
+            if m.type == "note_off" or getattr(m, "velocity", 0) == 0:
+                notes.append((open_n.pop(m.note), i, m.note))
+    finals = set()
+    for i_on, i_off, _ in notes:
+        off_t = events[i_off][0]
+        nxt = next((events[j][0] for j, (t, m) in enumerate(events)
+                    if t > off_t and m.type == "note_on"
+                    and getattr(m, "velocity", 0) > 0), None)
+        dur = off_t - events[i_on][0]
+        if (nxt is None or nxt - off_t >= tpb) and dur >= tpb // 4:
+            finals.add(i_on)
+    # Converged pairs: rewrite BOTH the on and its off, or the off never
+    # matches the new pitch and sfizz sustains the string forever.
+    conv = {}
+    for i_on, i_off, note in notes:
+        if i_on in finals:
+            conv[i_on] = conv[i_off] = note - 12  # octave doubling of melody
+    out = []
+    for i, (t, m) in enumerate(events):
         if m.type in ("note_on", "note_off"):
-            h = sixth_above(m.note)
-            if h + LEAD_TRANSPOSE > TOP_SAMPLE_KEY:
-                h -= 12
-            m = m.copy(note=h)
+            if i in conv:
+                m = m.copy(note=conv[i])
+            else:
+                h = sixth_above(m.note)
+                if h + LEAD_TRANSPOSE > TOP_SAMPLE_KEY:
+                    h -= 12
+                m = m.copy(note=h)
         out.append([t, m])
     return out

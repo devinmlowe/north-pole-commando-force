@@ -1,12 +1,13 @@
 %% Synth lead (Kung Fury-style sawtooth). In the game cuts this staff is chip
 %% channel FM1 and carries the vocal melody, so it must stay monophonic.
 
-leadHookA = \fixed c' { b2\f e'4 d'8 b | a2. g8 fis | }
+leadHookA = \fixed c' { b2\f e'4 d'8 b | a2. g8 e | }
 leadHookB = \fixed c' { e4 g fis a | e'1 | }
 leadHook  = { \leadHookA \leadHookB }
 
-%% Guitar-squeal answer to the chant: three beats.
-leadSqueal = \fixed c' { e''16^\markup \italic "squeal!" g'' a'' b''~ b''2 }
+%% Guitar-squeal answer to the chant: three beats. Resolves stepwise onto A,
+%% the fifth of the D chord it rings over (used to hang on B, a sixth).
+leadSqueal = \fixed c' { e''16^\markup \italic "squeal!" g'' a'' b'' a''2 }
 
 leadVerseOne = { R1*8 }
 leadVerseTwo = { R1*7 \fixed c' { r2. e''16^\markup \italic "zap" b' e' b } }

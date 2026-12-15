@@ -99,3 +99,16 @@ render already sits on the song timeline (leading silence included), so it is
 mixed at offset 0; earlier trial mixes had padded it twice and sung ~6.7 s late.
 
 Mix recipe: vocal stem reverb 12, −3 dB under the band master.
+
+## Dio take v3 — vocals forward, huge drums, resolving dual leads
+
+`../mixout-singles/npcf-theme-dio-realband-v3-mix.mp3`. Changes over v2:
+
+- Mix: vocal +4.5 dB more forward, wider/brighter plate-style verb on the
+  vocal; drums get low-thump and presence EQ shelves, harder glue compression
+  and a bigger room; every instrumental bus takes more reverb wet.
+- Composition (theory pass): the lead hook now ends on the root (was hanging
+  on the ninth of E minor) and the squeal answer resolves stepwise onto the
+  fifth of its D chord (was sustaining a sixth); the second guitarist's line
+  converges to octave-unison with the melody on sustained phrase endings —
+  twin-lead cadence convention instead of endless parallel sixths.

@@ -181,8 +181,9 @@ def prepare_midi(src, outdir):
         write_part(conductor, events, tpb, p)
         paths["lead_gtr"] = p
         if LEAD_HARMONY:
-            # Second guitarist: same line a diatonic sixth up, own timing and vibrato.
-            harm = guitar.harmony_part(by_name[name])
+            # Second guitarist: same line a diatonic sixth up, own timing and
+            # vibrato; converges to the melody at sustained phrase endings.
+            harm = guitar.harmony_part(by_name[name], tpb=tpb)
             events = guitar.lead_expression(humanize(harm, tpb, seed=21, jitter_ms=6, vel_spread=5),
                                             tpb, seed=22)
             p = outdir / "lead_harm.mid"
@@ -274,26 +275,27 @@ def mix(stems, out_wav):
     eighth = BEAT / 2
     chains = {
         "drums": (Pedalboard([HighpassFilter(30), PeakFilter(400, -3, 1.0),
-                              Compressor(-16, 3, 8, 120), Gain(5),
-                              Reverb(room_size=0.22, damping=0.6, wet_level=0.10, dry_level=0.95, width=1.0)]), 0.0),
+                              PeakFilter(90, 4.5, 0.7), PeakFilter(3200, 2.5, 1.2),
+                              Compressor(-20, 4, 8, 100), Gain(7),
+                              Reverb(room_size=0.36, damping=0.55, wet_level=0.17, dry_level=0.92, width=1.0)]), 0.0),
         "sleigh": (Pedalboard([HighpassFilter(1500), Gain(12),
-                               Reverb(room_size=0.3, wet_level=0.15, dry_level=0.9)]), 0.35),
+                               Reverb(room_size=0.38, wet_level=0.22, dry_level=0.85)]), 0.35),
         "bass": (Pedalboard([HighpassFilter(35), LowpassFilter(5000), Compressor(-20, 4, 5, 100),
                              Gain(4)]), 0.0),
         "guitar_l": (Pedalboard([HighpassFilter(80), Gain(-5)]), -0.85),
         "guitar_r": (Pedalboard([HighpassFilter(80), Gain(-5)]), 0.85),
         "lead": (Pedalboard([HighpassFilter(150), Chorus(rate_hz=0.6, depth=0.15, mix=0.25),
                              Delay(delay_seconds=eighth * 1.5, feedback=0.28, mix=0.18),
-                             Reverb(room_size=0.55, damping=0.5, wet_level=0.2, dry_level=0.9),
+                             Reverb(room_size=0.58, damping=0.45, wet_level=0.28, dry_level=0.85),
                              Gain(-3)]), 0.0),
         "lead_gtr": (Pedalboard([Delay(delay_seconds=eighth * 1.5, feedback=0.3, mix=0.2),
-                                 Reverb(room_size=0.5, damping=0.5, wet_level=0.18, dry_level=0.9),
+                                 Reverb(room_size=0.52, damping=0.42, wet_level=0.27, dry_level=0.85),
                                  Gain(-4)]), -0.2),
         "lead_harm": (Pedalboard([Delay(delay_seconds=eighth * 1.5, feedback=0.3, mix=0.2),
-                                  Reverb(room_size=0.5, damping=0.5, wet_level=0.18, dry_level=0.9),
+                                  Reverb(room_size=0.52, damping=0.42, wet_level=0.27, dry_level=0.85),
                                   Gain(-6)]), 0.25),
         "arp": (Pedalboard([HighpassFilter(220), Delay(delay_seconds=eighth, feedback=0.2, mix=0.15),
-                            Reverb(room_size=0.4, wet_level=0.12, dry_level=0.9), Gain(-9)]), 0.3),
+                            Reverb(room_size=0.44, wet_level=0.19, dry_level=0.88), Gain(-9)]), 0.3),
     }
     offsets = {"guitar_r": 11}  # double-track feel
     audio = {}
