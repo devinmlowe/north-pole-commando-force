@@ -224,11 +224,14 @@ part, humanizes it, renders each part with `sfizz_render` (BSD-2-Clause)
 through CC0 SFZ libraries (FreePats DI guitar with rule-based palm mutes,
 double-tracked through a pedalboard amp model and CC BY 3.0 cabinet IRs that
 need a credit; Karoryfer Growlybass and Big Rusty Drums; VSCO 2 CE sleigh bells), plays
-lead and arp through Surge XT (GPL-3.0) factory patches hosted by pedalboard
+the lead line on lead guitar doubled a diatonic sixth up (twin-lead), plays
+the arp through a Surge XT (GPL-3.0) factory patch hosted by pedalboard
 (sample-free SFZ synths as fallback), then mixes the stems with pedalboard. Output is
 `build/npcf-theme-realband.mp3`. Libraries stay outside the repo and are
 fetched at pinned commits. FluidSynth stays as the fallback. Pipeline, licenses
-and the options not taken are in `music/realband/PLAYBOOK.md`.
+and the options not taken are in `music/realband/PLAYBOOK.md`. Devin approved
+this take on 2026-12-14. Shipping the render requires the CC BY 3.0 credit
+for the guitar cabinet IRs listed in the playbook.
 
 Music assets and `.ly` sources live in this repo under `music/`; workflow docs
 that don't touch copyrighted material may also go here, copyrighted research

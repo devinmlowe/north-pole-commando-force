@@ -26,6 +26,25 @@ the one-time fetch a normal build also refreshes the realistic render.
 Needs: `git`, `cmake` and the Xcode command-line tools (to build sfizz once),
 `uv` (Python environment), `lame` (MP3). All are Homebrew packages.
 
+## Approved take (2026-12-14)
+
+Devin approved this sound as the current "real version" of the theme. It is
+what `render.sh` produces with no options:
+
+| Part | Sound |
+|---|---|
+| Rhythm guitar | FreePats DI, rule-based palm mutes, double-tracked L/R through the crunch amp (`amp_board`) and the `Axhom` / `Bestplugins2` cabinets |
+| Lead guitar | Same DI an octave below the written line, vibrato and scoop bends, lead amp (`lead_board`), `Bestplugins` cabinet, slightly left |
+| Harmony guitar | The lead a diatonic sixth up, own performance, `Bestplugins2` cabinet, slightly right, 2 dB under the lead |
+| Bass | Karoryfer Growlybass (dirty) |
+| Drums | Karoryfer Big Rusty Drums (basic kit), accented and humanized |
+| Sleigh bells | VSCO 2 CE |
+| Arp | Surge XT `Plucks/The 1980s` |
+
+The approved render is committed as `build/npcf-theme-realband.mp3`. If you
+change the pipeline, render a new take for review instead of overwriting the
+approved one silently, and note what changed in the commit message.
+
 ## How it works
 
 ```
@@ -33,14 +52,14 @@ npcf-theme.ly --lilypond--> build/npcf-theme.midi
    |
    | render.py step 1: split per part, humanize, remap drum keys
    v
- lead.mid  guitar_{l,r}_{open,mute}.mid  bass.mid  arp.mid  drums.mid  sleigh.mid
+ lead_gtr.mid  lead_harm.mid  guitar_{l,r}_{open,mute}.mid  bass.mid  arp.mid  drums.mid  sleigh.mid
    |
-   | step 2: sfizz_render, one SFZ instrument per part; lead + arp through
- |         Surge XT (VST3) hosted by pedalboard (48 kHz stereo stems)
+   | step 2: sfizz_render, one SFZ instrument per part; the arp through
+   |         Surge XT (VST3) hosted by pedalboard (48 kHz stereo stems)
    v
  stems (build/npcf-theme-realband.work/*.wav)
    |
-   | step 3: guitar DI -> amp + cabinet IR (guitar.py), one amp per side
+   | step 3: guitar DIs -> amp + cabinet IR (guitar.py): rhythm L/R, lead, harmony
    | step 4: pedalboard mix (EQ, compression, delay, reverb, pan) + master bus
    v
  build/npcf-theme-realband.wav (24-bit) -> lame -V0 -> .mp3
@@ -184,8 +203,9 @@ the game credits or a video description:
 - **Change how loose it feels:** `jitter_ms` and `vel_spread` per part in
   `prepare_midi()`. Change a `seed` to get a different but still repeatable
   performance.
-- **Try another synth patch:** `render.sh --lead-patch "Leads/Moogy Saw"
-  --arp-patch "Plucks/Hasselhoff" --out build/try` (writes `build/try.mp3`).
+- **Try another synth patch:** `render.sh --arp-patch "Plucks/Hasselhoff"
+  --out build/try` (writes `build/try.mp3`). For a synth lead instead of the
+  lead guitar add `--lead synth --lead-patch "Leads/Moogy Saw"`.
   Patch names are the folder and file name under
   `~/Library/Application Support/Surge XT/patches_factory/`, or a path to any
   `.fxp`. Make a winner the default in `SURGE_PATCHES`. To design your own,
