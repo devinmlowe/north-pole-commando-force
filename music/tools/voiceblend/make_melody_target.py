@@ -8,7 +8,7 @@ layered without touching the rest of the song timeline."""
 import json, math, os, sys
 
 SR_FRAME = 50          # model hop: 480 samples @ 24 kHz
-GLIDE_FRAMES = 4       # ~80 ms portamento across each note boundary
+GLIDE_FRAMES = 2       # ~40 ms portamento across each note boundary
 HANG_S = 0.45          # extra hold on phrase-final notes
 
 def hz(midi):
