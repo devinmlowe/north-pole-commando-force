@@ -1,0 +1,51 @@
+#!/bin/bash
+# Fetch the sample libraries and build sfizz_render for the realistic-band
+# render. Everything lands outside the repo, in $NPCF_INSTRUMENTS
+# (default ~/Music/npcf-instruments), about 1.6 GB. Safe to re-run.
+# Every library is CC0; sfizz is BSD-2-Clause. See PLAYBOOK.md for licenses.
+set -euo pipefail
+LIB="${NPCF_INSTRUMENTS:-$HOME/Music/npcf-instruments}"
+mkdir -p "$LIB/bin"
+cd "$LIB"
+
+# name|repository|pinned commit
+LIBS="
+electric-guitar-FSBS-dist1|https://github.com/freepats/electric-guitar-FSBS-dist1.git|bbae17f0ad16f5edd7ec22178d181f3e3f6696fa
+electric-guitar-FSBS-dist2|https://github.com/freepats/electric-guitar-FSBS-dist2.git|21261b8bcb02d1cbf52dc02f1b1636df52d4a947
+karoryfer.big-rusty-drums|https://github.com/sfzinstruments/karoryfer.big-rusty-drums.git|f07ce00df34a46b6b08375be56fe116cf15782bc
+karoryfer.growlybass|https://github.com/sfzinstruments/karoryfer.growlybass.git|4f483268fc66b5a6d5781d421c0d11b8d08d3fc6
+"
+for row in $LIBS; do
+  IFS='|' read -r name url rev <<<"$row"
+  if [ ! -d "$name/.git" ]; then
+    git clone --quiet "$url" "$name"
+  fi
+  git -C "$name" fetch --quiet origin "$rev" 2>/dev/null || true
+  git -C "$name" -c advice.detachedHead=false checkout --quiet "$rev"
+  echo "ok  $name @ ${rev:0:8}"
+done
+
+# VSCO 2 Community Edition is 2.3 GB; only the sleigh bells are needed.
+if [ ! -d VSCO-2-CE/.git ]; then
+  git clone --quiet --filter=blob:none --sparse https://github.com/sgossner/VSCO-2-CE.git
+fi
+git -C VSCO-2-CE sparse-checkout set --no-cone '/LICENSE' '/README.md' '/Percussion/Sleighbells_*'
+git -C VSCO-2-CE -c advice.detachedHead=false checkout --quiet 440300901dfe9275fd84e0b7763af1f8443ae62e
+echo "ok  VSCO-2-CE (sleigh bells only)"
+
+# sfizz_render: the offline SFZ renderer. No prebuilt macOS binary exists,
+# so build it from source (needs cmake and the Xcode command-line tools).
+if [ ! -x bin/sfizz_render ]; then
+  SRC="$LIB/src/sfizz"
+  if [ ! -d "$SRC/.git" ]; then
+    git clone --quiet --recursive https://github.com/sfztools/sfizz.git "$SRC"
+  fi
+  git -C "$SRC" -c advice.detachedHead=false checkout --quiet abb54b14410a760375cd9c8c2f9d9cced3a67b80
+  git -C "$SRC" submodule update --init --recursive --quiet
+  cmake -S "$SRC" -B "$SRC/build" -DCMAKE_BUILD_TYPE=Release -DSFIZZ_JACK=OFF \
+    -DSFIZZ_RENDER=ON -DPLUGIN_LV2=OFF -DPLUGIN_VST3=OFF -DPLUGIN_AU=OFF \
+    -DPLUGIN_PUREDATA=OFF -DSFIZZ_SHARED=OFF >/dev/null
+  cmake --build "$SRC/build" -j8 --target sfizz_render >/dev/null
+  cp "$SRC/build/library/bin/sfizz_render" bin/
+fi
+echo "ok  bin/sfizz_render"

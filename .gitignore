@@ -1,2 +1,3 @@
 music/build/*.wav
 .DS_Store
+music/build/*.work/
