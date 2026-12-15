@@ -1,0 +1,22 @@
+name: CI
+
+# The project's own checks. The shared workflows beside this one are synced
+# from cloud-factory; this file is North Pole Commando Force's.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test "tests/*.test.mjs"
