@@ -26,6 +26,7 @@ class Program {
     static int Main(string[] args) {
         string voxJson = args[0], ustxPath = args[1], wavPath = args[2];
         string singerId = args.Length > 3 ? args[3] : "Chiaki";
+        int transpose = args.Length > 4 ? int.Parse(args[4]) : 0;   // semitones
         Log.Logger = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Console().CreateLogger();
 
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
@@ -53,7 +54,7 @@ class Program {
         foreach (var n in doc.RootElement.GetProperty("notes").EnumerateArray()) {
             int pos = (int)Math.Round(n.GetProperty("beat").GetDouble() * 480);
             int dur = (int)Math.Round(n.GetProperty("beats").GetDouble() * 480);
-            var note = project.CreateNote(n.GetProperty("midi").GetInt32(), pos, dur);
+            var note = project.CreateNote(n.GetProperty("midi").GetInt32() + transpose, pos, dur);
             string word = new string(n.GetProperty("word").GetString().Where(c => char.IsLetter(c) || c == '\'').ToArray()).ToLowerInvariant();
             note.lyric = n.GetProperty("si").GetInt32() == 0 ? word : "+";
             part.notes.Add(note);

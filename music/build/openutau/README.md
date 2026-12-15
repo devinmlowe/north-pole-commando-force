@@ -41,6 +41,20 @@ subbanks:
 
 to the local copy and pass `Aurelian_DS_v108` as the singer id.
 
+### Lower-register versions
+
+The written line (E4 to G#5) sits high for a male voice, so two lower takes:
+
+- `npcf-theme-openutau-male-oct-*.mp3` — vocal an octave down (E3 to G#4), band
+  unchanged in E minor. 119 of 120 notes within half a semitone.
+- `npcf-theme-openutau-male-low4-*.mp3` — whole song down a fourth to B minor,
+  vocal B3 to D#5. 120 of 120 notes within half a semitone.
+
+The host takes the shift as a fifth argument (`... Aurelian_DS_v108 -5`). For the
+trial the band was lowered with `music/tools/midi_transpose.py` on the built MIDI
+(drums untouched) and re-rendered; if this key is chosen, the LilyPond source and
+the in-game cuts get transposed properly instead.
+
 ## Reproduce (no desktop app needed)
 
 OpenUtau has no command-line mode, so `music/tools/openutau-host/` is a small
