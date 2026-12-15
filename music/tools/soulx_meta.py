@@ -27,6 +27,7 @@ OVERRIDES = {"rudolph's": "en_R-UW1-D-AA0-L-F-S"}
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--transpose", type=int, default=0, help="semitones to shift the written melody")
+    ap.add_argument("--out", default="build/soulx/npcf-target.json", help="output path, relative to music/")
     ap.add_argument("--top", type=int, default=77, help="highest MIDI note sung as written (default F5)")
     args = ap.parse_args()
     notes = json.loads((MUSIC / "build/npcf-vox.json").read_text())["notes"]
@@ -82,7 +83,7 @@ def main():
             "note_pitch": " ".join(str(p) for p in pitch),
             "note_type": " ".join(str(t) for t in ntype),
         })
-    dest = MUSIC / "build/soulx/npcf-target.json"
+    dest = MUSIC / args.out
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(segments, ensure_ascii=False, indent=1) + "\n")
     print(f"wrote {dest.relative_to(MUSIC.parent)}: {len(segments)} segments")

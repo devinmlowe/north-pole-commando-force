@@ -52,3 +52,15 @@ sharp).
 **Still not cleared for release.** The Aurelian voicebank ships with no terms of
 use, so its output cannot be assumed usable as a reference in a shipped game. A
 release cut needs a reference recording we own.
+
+### Lower-register versions
+
+The written line (E4 to G#5) sits high for a male voice, so two lower takes, each
+with a reference cut from the matching lowered OpenUtau render:
+
+- `npcf-theme-soulx-male-oct-*.mp3` — vocal an octave down, band unchanged in
+  E minor (`soulx_meta.py --transpose -12 --out build/soulx/npcf-target-oct.json`).
+  119 of 120 notes within half a semitone.
+- `npcf-theme-soulx-male-low4-*.mp3` — whole song down a fourth to B minor
+  (`--transpose -5`, band MIDI lowered for the trial, see the `vocals/openutau`
+  branch). 118 of 120; the long high "Force" at 41.7 s drops an octave.
