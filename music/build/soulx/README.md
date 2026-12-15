@@ -90,3 +90,12 @@ Reproduce a single-voice render:
 ```sh
 ~/.cache/npcf-vocals/SoulX-Singer/.venv/bin/python -m cli.inference ...   # see music/reference-voice-playbook-soulx.md section 4
 ```
+
+## Dio take on the realistic band (v2, timing fix)
+
+`../mixout-singles/npcf-theme-dio-realband-v2-mix.mp3` — the ref04 take mixed
+over the realistic band from `main`. Fix over the first mixes: the score-mode
+render already sits on the song timeline (leading silence included), so it is
+mixed at offset 0; earlier trial mixes had padded it twice and sung ~6.7 s late.
+
+Mix recipe: vocal stem reverb 12, −3 dB under the band master.
