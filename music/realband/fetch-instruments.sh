@@ -49,3 +49,27 @@ if [ ! -x bin/sfizz_render ]; then
   cp "$SRC/build/library/bin/sfizz_render" bin/
 fi
 echo "ok  bin/sfizz_render"
+
+# Surge XT (GPL-3.0) synth for the lead and arp. The official installer is a
+# system-wide pkg that needs sudo, so unpack it instead: the VST3 goes to
+# $LIB/plugins and the factory patches to the per-user Surge XT data folder.
+SURGE_VER=1.3.4
+SURGE_SHA=b56e8d51a8dc2382ae668c9ff4e96bae38dbd452af4e584d5a5ef50ab2d09b07
+SURGE_DATA="$HOME/Library/Application Support/Surge XT"
+if [ ! -d "$LIB/plugins/Surge XT.vst3" ] || [ ! -d "$SURGE_DATA/patches_factory" ]; then
+  mkdir -p "$LIB/dl" "$LIB/plugins"
+  DMG="$LIB/dl/surge-xt-macOS-$SURGE_VER.dmg"
+  [ -f "$DMG" ] || curl -sSL -o "$DMG" \
+    "https://github.com/surge-synthesizer/releases-xt/releases/download/$SURGE_VER/surge-xt-macOS-$SURGE_VER.dmg"
+  echo "$SURGE_SHA  $DMG" | shasum -a 256 -c --quiet
+  MNT="$(mktemp -d)"
+  hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG" >/dev/null
+  rm -rf "$LIB/dl/surge-x"
+  /usr/sbin/pkgutil --expand-full "$MNT"/*.pkg "$LIB/dl/surge-x" >/dev/null
+  hdiutil detach "$MNT" >/dev/null
+  rm -rf "$LIB/plugins/Surge XT.vst3"
+  cp -R "$LIB/dl/surge-x/Surge_XT_VST3.pkg/Payload/Surge XT.vst3" "$LIB/plugins/"
+  mkdir -p "$SURGE_DATA"
+  cp -R "$LIB/dl/surge-x/Surge_XT_Resources.pkg/Payload/"* "$SURGE_DATA/"
+fi
+echo "ok  Surge XT $SURGE_VER"

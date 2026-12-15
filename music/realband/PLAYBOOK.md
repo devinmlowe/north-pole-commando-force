@@ -2,7 +2,8 @@
 
 This pipeline turns the theme MIDI that LilyPond writes into a band recording
 made from sampled instruments: a real distorted guitar, a real bass, a real
-drum kit, and real sleigh bells, plus two analog-style synths. It replaces the
+drum kit, and real sleigh bells, plus two synth parts played by the Surge XT
+synthesizer. It replaces the
 General MIDI sound of the FluidSynth render (`build/npcf-theme-band.m4a`) for
 anything a person will listen to. The game itself still ships the 16-bit
 arrangement (SPEC.md §6); this render is the "real version".
@@ -14,7 +15,7 @@ GUI, no DAW, no paid software.
 
 ```sh
 music/build.sh                       # LilyPond -> build/npcf-theme.midi (and the rest)
-music/realband/fetch-instruments.sh  # one time: ~1.6 GB of samples + build sfizz_render
+music/realband/fetch-instruments.sh  # one time: ~1.6 GB of samples, sfizz_render, Surge XT
 music/realband/render.sh             # -> build/npcf-theme-realband.wav and .mp3
 ```
 
@@ -33,7 +34,8 @@ npcf-theme.ly --lilypond--> build/npcf-theme.midi
    v
  lead.mid  guitar_l.mid  guitar_r.mid  bass.mid  arp.mid  drums.mid  sleigh.mid
    |
-   | step 2: sfizz_render, one SFZ instrument per part (48 kHz stereo stems)
+   | step 2: sfizz_render, one SFZ instrument per part; lead + arp through
+ |         Surge XT (VST3) hosted by pedalboard (48 kHz stereo stems)
    v
  stems (build/npcf-theme-realband.work/*.wav)
    |
@@ -57,10 +59,18 @@ npcf-theme.ly --lilypond--> build/npcf-theme.midi
    different FreePats distortion banks, panned hard left and right, with
    different humanize seeds and the right side 11 ms late. That is the standard
    rock double-track and makes power chords sound wide and heavy.
-4. **Synths without samples.** The lead and arp are SFZ files in `sfz/` that use
-   sfizz's built-in oscillators (`sample=*saw`, `*square`) with unison detune,
-   filter envelopes and delayed vibrato. Nothing to download, nothing to
-   license.
+4. **Synths.** The lead and arp play through Surge XT factory patches
+   (defaults: `Leads/Classic Lead 1` and `Plucks/The 1980s`, set in
+   `SURGE_PATCHES`). `surge.py` hosts the VST3 with pedalboard and loads a patch
+   by writing the plugin state: a Surge `.fxp` is a 60-byte VST2 header plus
+   the same `sub3` patch blob Surge keeps as its VST3 state, which JUCE wraps
+   in XML with its own base64 variant. Surge swaps patches in on the audio
+   thread, so `load_patch` runs half a second of silence first and then reads
+   the patch name back; the render log prints it, so a patch that failed to
+   load shows up as `Init Saw`. Patches vary a lot in level, so Surge stems are
+   scaled to a fixed peak before the mix. If Surge XT is missing, or with
+   `--no-surge`, the parts fall back to the sample-free SFZ synths in `sfz/`
+   (sfizz oscillators with unison detune, filter envelopes and vibrato).
 5. **Mix.** Each stem has a pedalboard chain in `mix()`. The script prints each
    stem's RMS level after its chain; use that to balance levels before you
    trust your ears. The master bus is a gentle compressor and a -1 dBFS limiter,
@@ -77,13 +87,14 @@ libraries live in `$NPCF_INSTRUMENTS` (default `~/Music/npcf-instruments`).
 |---|---|---|---|
 | sfizz `sfizz_render` | Offline SFZ sampler: MIDI + SFZ -> WAV | BSD-2-Clause | github.com/sfztools/sfizz |
 | pedalboard 0.9.26 | Mixing effects (JUCE-based) from Python | GPL-3.0 (tool only) | github.com/spotify/pedalboard |
+| Surge XT 1.3.4 | Synth for lead and arp (VST3) | GPL-3.0 (tool only; factory patches ship with it) | github.com/surge-synthesizer/surge |
 | mido 1.3.3 | MIDI file read/write | MIT | github.com/mido/mido |
 | numpy | Audio arrays | BSD-3-Clause | numpy.org |
 | FreePats Electric Guitar FSBS dist1 + dist2 | Distorted guitar, left + right | CC0-1.0 | github.com/freepats/electric-guitar-FSBS-dist1, -dist2 |
 | Karoryfer Growlybass (dirty mapping) | Electric bass (Squier Jazz) | CC0-1.0 | github.com/sfzinstruments/karoryfer.growlybass |
 | Karoryfer Big Rusty Drums (02-basic) | Rock drum kit | CC0-1.0 | github.com/sfzinstruments/karoryfer.big-rusty-drums |
 | VSCO 2 Community Edition (sleigh bells only) | Sleigh bells | CC0-1.0 | github.com/sgossner/VSCO-2-CE |
-| `sfz/npcf-lead.sfz`, `sfz/npcf-arp.sfz` | Synth lead and arp | ours | this repo |
+| `sfz/npcf-lead.sfz`, `sfz/npcf-arp.sfz` | Fallback synth lead and arp | ours | this repo |
 
 CC0 needs no attribution. A courtesy credit for FreePats, Karoryfer Samples and
 VSCO in the game credits would still be good manners.
@@ -93,14 +104,12 @@ VSCO in the game credits would still be good manners.
 - **FluidSynth + General MIDI SoundFonts** (the old render): sounds like MIDI
   because GM banks have one or two samples per instrument and no round robins.
   It stays in `build.sh` as the fallback.
-- **Plugin instruments (VST3/AU/CLAP) hosted from Python with pedalboard**, such
-  as Surge XT (GPL-3.0, free). This works in principle and would give better
-  synth patches, but it means loading a downloaded, prebuilt plugin binary
-  into a script, and that needs Devin's say-so on this machine. sfizz's
-  oscillators cover the two synth parts well enough for now. If we want Surge
-  XT later: install it with `brew install --cask surge-xt`, load
-  `Surge XT.vst3` with `pedalboard.load_plugin`, and render MIDI messages
-  through it in `render.py` instead of `sfizz_render` for the lead and arp.
+- **Surge XT through `brew install --cask surge-xt`**: the cask runs a
+  system-wide pkg installer that needs sudo. `fetch-instruments.sh` unpacks
+  the same pinned, checksummed installer instead: the VST3 goes into
+  `$NPCF_INSTRUMENTS/plugins/` and the factory data into
+  `~/Library/Application Support/Surge XT/`. Devin approved using the
+  prebuilt plugin on 2026-12-14.
 - **Kontakt libraries** (for example free Native Instruments packs): need
   the Kontakt player, which has no headless or command-line mode.
 - **AVL Drumkits** (CC-BY-SA 3.0): free, but ShareAlike. The CC0 Karoryfer
@@ -122,6 +131,13 @@ VSCO in the game credits would still be good manners.
 - **Change how loose it feels:** `jitter_ms` and `vel_spread` per part in
   `prepare_midi()`. Change a `seed` to get a different but still repeatable
   performance.
+- **Try another synth patch:** `render.sh --lead-patch "Leads/Moogy Saw"
+  --arp-patch "Plucks/Hasselhoff" --out build/try` (writes `build/try.mp3`).
+  Patch names are the folder and file name under
+  `~/Library/Application Support/Surge XT/patches_factory/`, or a path to any
+  `.fxp`. Make a winner the default in `SURGE_PATCHES`. To design your own,
+  open the Surge XT app or plugin, save the patch as `.fxp` into
+  `music/realband/patches/`, and pass its path.
 - **Render another MIDI file:** `render.sh --midi path.mid --out build/name`
   (writes `build/name.wav` and `build/name.mp3`). The part names in
   `prepare_midi()` must match the MIDI instrument names that
@@ -132,6 +148,9 @@ VSCO in the game credits would still be good manners.
 - `missing: .../sfizz_render` or a missing `.sfz`: run `fetch-instruments.sh`.
 - `sfizz_render failed on <part>`: the error shows the last lines of sfizz's
   log; a bad sample path in an SFZ is the usual cause.
+- The log says a Surge part rendered with patch `Init Saw`: the patch did not
+  load. Check the name against the `patches_factory` folder.
+- `Surge XT not found ... using the SFZ synths`: run `fetch-instruments.sh`.
 - A part is silent: check that its MIDI instrument name in `band.ily` still
   matches the name in `prepare_midi()`.
 - Stems and per-part MIDI stay in `build/npcf-theme-realband.work/` (ignored by

@@ -34,6 +34,13 @@ BEAT = 60.0 / BPM
 
 LIB = Path(os.environ.get("NPCF_INSTRUMENTS", Path.home() / "Music/npcf-instruments"))
 SFIZZ = Path(os.environ.get("NPCF_SFIZZ_RENDER", LIB / "bin/sfizz_render"))
+SURGE = Path(os.environ.get("NPCF_SURGE_VST3", LIB / "plugins/Surge XT.vst3"))
+
+# Surge XT factory patches for the synth parts (folder/name under patches_factory).
+SURGE_PATCHES = {"lead": "Leads/Classic Lead 1", "arp": "Plucks/The 1980s"}
+# Patches differ a lot in level; Surge stems are scaled to these peaks before
+# the mix so swapping a patch does not upset the balance.
+SURGE_PEAK = {"lead": 0.53, "arp": 0.23}
 
 # General MIDI drum key (as LilyPond writes it) -> Big Rusty Drums key.
 # 54 (tambourine) is the sleigh bells and goes to its own stem instead.
@@ -163,7 +170,16 @@ def prepare_midi(src, outdir):
 
 # ---------------------------------------------------------------- rendering
 
-def render_stems(midis, outdir):
+def render_surge_stem(part, mid, wav, patch):
+    import surge
+    audio, got = surge.render(SURGE, patch, mid, SR)
+    audio *= SURGE_PEAK[part] / max(1e-9, float(np.abs(audio).max()))
+    with AudioFile(str(wav), "w", SR, audio.shape[0]) as f:
+        f.write(audio)
+    print(f"  rendered {part} with Surge XT patch '{got}'")
+
+
+def render_stems(midis, outdir, surge_patches):
     sfz = sfz_paths()
     sleigh = outdir / "npcf-sleighbells.sfz"
     sleigh.write_text((HERE / "sfz/npcf-sleighbells.sfz.in").read_text()
@@ -172,13 +188,16 @@ def render_stems(midis, outdir):
     stems = {}
     for part, mid in midis.items():
         wav = outdir / f"{part}.wav"
+        stems[part] = wav
+        if part in surge_patches:
+            render_surge_stem(part, mid, wav, surge_patches[part])
+            continue
         flag = "--sfz"
         cmd = [str(SFIZZ), flag, str(sfz[part]), "--midi", str(mid), "--wav", str(wav),
                "-s", str(SR), "-q", "3", "-p", "128"]
         r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         if r.returncode:
             sys.exit(f"sfizz_render failed on {part}:\n{r.stderr[-2000:]}")
-        stems[part] = wav
         print(f"  rendered {part}")
     return stems
 
@@ -257,7 +276,19 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--midi", default=str(MUSIC / "build/npcf-theme.midi"))
     ap.add_argument("--out", default=str(MUSIC / "build/npcf-theme-realband"))
+    ap.add_argument("--lead-patch", default=SURGE_PATCHES["lead"],
+                    help="Surge XT patch for the lead, e.g. 'Leads/Moogy Saw', or an .fxp path")
+    ap.add_argument("--arp-patch", default=SURGE_PATCHES["arp"],
+                    help="Surge XT patch for the arp, e.g. 'Plucks/Hasselhoff'")
+    ap.add_argument("--no-surge", action="store_true",
+                    help="use the built-in SFZ synths for lead and arp instead of Surge XT")
     args = ap.parse_args()
+    surge_patches = {}
+    if not args.no_surge:
+        if SURGE.exists():
+            surge_patches = {"lead": args.lead_patch, "arp": args.arp_patch}
+        else:
+            print(f"Surge XT not found at {SURGE}; using the SFZ synths", file=sys.stderr)
     for need in [SFIZZ] + [p for p in sfz_paths().values() if p]:
         if not Path(need).exists():
             sys.exit(f"missing: {need}\nrun music/realband/fetch-instruments.sh first")
@@ -266,8 +297,8 @@ def main():
     work.mkdir(parents=True)
     print("preparing MIDI")
     midis = prepare_midi(args.midi, work)
-    print("rendering stems with sfizz")
-    stems = render_stems(midis, work)
+    print("rendering stems")
+    stems = render_stems(midis, work, surge_patches)
     print("mixing")
     wav = Path(args.out + ".wav")
     mix(stems, wav)
