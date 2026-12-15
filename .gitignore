@@ -1,2 +1,6 @@
 music/build/*.wav
 .DS_Store
+music/build/*.work/
+__pycache__/
+music/build/*-alt.*
+music/build/*-alt.work/

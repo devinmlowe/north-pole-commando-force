@@ -1,0 +1,6 @@
+// NPCF sleigh bells: VSCO 2 Community Edition samples (CC0). Generated at
+// render time with the library path filled in.
+<control> default_path=@VSCO@/Percussion/
+<global> amp_veltrack=90 ampeg_release=0.4 pitch_random=25 amp_random=2 key=54
+<region> lorand=0 hirand=0.5 sample=Sleighbells_Hit_v1_rr1_Mid.wav
+<region> lorand=0.5 hirand=1 sample=Sleighbells_Hit_v1_rr2_Mid.wav

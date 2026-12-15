@@ -1,0 +1,10 @@
+// NPCF lead: 1980s detuned-saw synth lead, built from sfizz's own oscillators.
+// No samples, so nothing to license. Vibrato fades in on held notes.
+<global>
+ ampeg_attack=0.004 ampeg_decay=0.35 ampeg_sustain=78 ampeg_release=0.18
+ fil_type=lpf_2p cutoff=1900 resonance=5 fil_veltrack=1400
+ fileg_attack=0.002 fileg_decay=0.28 fileg_sustain=35 fileg_depth=2200
+ lfo01_freq=5.6 lfo01_delay=0.22 lfo01_fade=0.35 lfo01_pitch=14
+ amp_veltrack=60
+<region> sample=*saw oscillator_multi=5 oscillator_detune=16 volume=-6
+<region> sample=*square transpose=-12 volume=-14 pan=0

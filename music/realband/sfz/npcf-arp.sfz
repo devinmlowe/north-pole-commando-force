@@ -1,0 +1,8 @@
+// NPCF arp: plucky square/saw synth for the 16th-note arpeggio.
+<global>
+ ampeg_attack=0.001 ampeg_decay=0.16 ampeg_sustain=12 ampeg_release=0.08
+ fil_type=lpf_2p cutoff=1400 resonance=8 fil_veltrack=1800
+ fileg_attack=0 fileg_decay=0.09 fileg_sustain=0 fileg_depth=3600
+ amp_veltrack=70
+<region> sample=*square volume=-8
+<region> sample=*saw oscillator_multi=3 oscillator_detune=9 transpose=12 volume=-16
