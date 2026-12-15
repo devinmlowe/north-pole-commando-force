@@ -203,3 +203,29 @@ score control; the lead may sing the line as written OR leave it to this layer.
 **GPU droplet economics:** H100 box ($4.41/h) renders SoulX segments in
 13–14 s vs 31–60 s CPU — worth it for batch runs, tear down between sessions.
 Chatterbox CUDA install is 10 min (`pip install .` from a fresh clone).
+
+## 9. v12 regression notes — lead control mode + announcer slot (2026-12)
+
+Two regressions found after the v11 "final" mix; both are documented here so
+they don't recur:
+
+- **The approved lead sound is SCORE control** (`--control score`), not
+  melody control. The v11 mix re-rendered the lead from the old melody guide
+  (`target-melody-full.json`), which reverted quality to a pre-v8 state.
+  Approved-state recipe: melody JSON `lead-noShout-hang.json` converted to
+  score control via grid targets — chants blanked in the lead (kids-only),
+  Yukon tokens duration-widened (`yk-C.json` recipe). Any new lead take MUST
+  use `--control score`; keep the saved render `lead-dio-v10/generated.wav`
+  as the reference state to compare against before mixing.
+- **Announcer placement comes from the score**, not judgement:
+  `music/partials/vox.ily` writes an Announcer section ("Fast-talking toy
+  announcer…Rudolph, Yukon, Hermey…" pitch script) placed at bars 28–32
+  (≈45.6 s) over the fading riff BEFORE the tag — never in the intro.
+  Confirmed toy-announcer clone renders 14 s and fits the 4-bar slot;
+  band ducked −4 dB under it with 1.2 s fade-in / 1.5 s fade-out.
+
+Chant-line-as-written (when wanted): render `grid-target-{0,1}.json`
+(`--control score`) and paste each output at its segment onset (19.85 s /
+39.85 s). Verified Whisper timing N+0.0/P+0.6/C+1.0/F+1.9 relative — within
+~100 ms of written slots. An earlier regression placed the narrator in the
+intro instead of the announcer slot — fixed in v12.
