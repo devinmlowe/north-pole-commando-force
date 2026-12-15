@@ -50,6 +50,8 @@ SLEIGH_KEY = 54
 # Cabinet impulse responses for the two double-tracked guitar sides
 # (David Fau Casquel, CC BY 3.0: credit required, see PLAYBOOK.md).
 CAB_IRS = {"guitar_l": LIB / "ir/dfc/Axhom.wav", "guitar_r": LIB / "ir/dfc/Bestplugins2.wav"}
+LEAD_IR = LIB / "ir/dfc/Bestplugins.wav"
+LEAD_MODE = "guitar"   # or "synth" (Surge XT); set by --lead
 GUITAR_SIDES = {"guitar_l": dict(seed=2, voice=0), "guitar_r": dict(seed=3, voice=1)}
 
 
@@ -171,6 +173,12 @@ def prepare_midi(src, outdir):
             p = outdir / f"{side}_{art}.mid"
             write_part(conductor, events, tpb, p)
             paths[f"{side}_{art}"] = p
+    if LEAD_MODE == "guitar":
+        name, kw = parts.pop("lead")
+        events = guitar.lead_expression(humanize(by_name[name], tpb, **kw), tpb)
+        p = outdir / "lead_gtr.mid"
+        write_part(conductor, events, tpb, p)
+        paths["lead_gtr"] = p
     for part, (name, kw) in parts.items():
         events = humanize(by_name[name], tpb, **kw)
         if part not in ("drums",):
@@ -204,6 +212,7 @@ def render_stems(midis, outdir, surge_patches):
     for side in GUITAR_SIDES:
         sfz[f"{side}_open"] = sfz["guitar_di"]
         sfz[f"{side}_mute"] = mute
+    sfz["lead_gtr"] = sfz["guitar_di"]
     stems = {}
     for part, mid in midis.items():
         wav = outdir / f"{part}.wav"
@@ -267,6 +276,9 @@ def mix(stems, out_wav):
                              Delay(delay_seconds=eighth * 1.5, feedback=0.28, mix=0.18),
                              Reverb(room_size=0.55, damping=0.5, wet_level=0.2, dry_level=0.9),
                              Gain(-3)]), 0.0),
+        "lead_gtr": (Pedalboard([Delay(delay_seconds=eighth * 1.5, feedback=0.3, mix=0.2),
+                                 Reverb(room_size=0.5, damping=0.5, wet_level=0.18, dry_level=0.9),
+                                 Gain(-4)]), 0.0),
         "arp": (Pedalboard([HighpassFilter(220), Delay(delay_seconds=eighth, feedback=0.2, mix=0.15),
                             Reverb(room_size=0.4, wet_level=0.12, dry_level=0.9), Gain(-9)]), 0.3),
     }
@@ -288,6 +300,15 @@ def mix(stems, out_wav):
         amped[side] = np.vstack([out[0], out[0]])
         with AudioFile(str(Path(out_wav).with_suffix(".work") / f"{side}-amp.wav"), "w", SR, 2) as f:
             f.write(amped[side])  # amped guitar stem, for solo listening
+    if "lead_gtr" in stems:
+        di = load(stems.pop("lead_gtr")).mean(axis=0, keepdims=True)
+        di *= 0.5 / max(1e-9, float(np.abs(di).max()))
+        out = guitar.lead_board(cab_ir(LEAD_IR, outdir=Path(out_wav).with_suffix(".work")))(di, SR)
+        active = out[0][np.abs(out[0]) > 1e-3]
+        out *= 0.12 / max(1e-9, float(np.sqrt(np.mean(active ** 2))))  # level while playing
+        amped["lead_gtr"] = np.vstack([out[0], out[0]])
+        with AudioFile(str(Path(out_wav).with_suffix(".work") / "lead_gtr-amp.wav"), "w", SR, 2) as f:
+            f.write(amped["lead_gtr"])
     for part, path in list(stems.items()) + list(amped.items()):
         board, p = chains[part]
         a = load(path) if isinstance(path, Path) else path
@@ -323,14 +344,20 @@ def main():
                     help="Surge XT patch for the arp, e.g. 'Plucks/Hasselhoff'")
     ap.add_argument("--no-surge", action="store_true",
                     help="use the built-in SFZ synths for lead and arp instead of Surge XT")
+    ap.add_argument("--lead", choices=("guitar", "synth"), default="guitar",
+                    help="play the lead line on lead guitar (default) or on the Surge XT synth")
     args = ap.parse_args()
+    global LEAD_MODE
+    LEAD_MODE = args.lead
     surge_patches = {}
     if not args.no_surge:
         if SURGE.exists():
             surge_patches = {"lead": args.lead_patch, "arp": args.arp_patch}
+            if LEAD_MODE == "guitar":
+                del surge_patches["lead"]
         else:
             print(f"Surge XT not found at {SURGE}; using the SFZ synths", file=sys.stderr)
-    for need in [SFIZZ] + list(CAB_IRS.values()) + [p for p in sfz_paths().values() if p]:
+    for need in [SFIZZ, LEAD_IR] + list(CAB_IRS.values()) + [p for p in sfz_paths().values() if p]:
         if not Path(need).exists():
             sys.exit(f"missing: {need}\nrun music/realband/fetch-instruments.sh first")
     work = Path(args.out + ".work")

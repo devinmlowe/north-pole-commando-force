@@ -9,6 +9,7 @@ choke the strings before the amp, as they do on a real guitar.
 from pathlib import Path
 
 import mido
+import numpy as np
 from pedalboard import (Convolution, Distortion, Gain, HighpassFilter,
                         LowpassFilter, LowShelfFilter, NoiseGate, Pedalboard,
                         PeakFilter)
@@ -90,7 +91,7 @@ def amp_board(cab_ir: Path, sr: int, voice: int = 0):
     producer would use two amps or two mics for the left and right takes.
     """
     mid = (800, 650)[voice]
-    drive = (22, 20)[voice]
+    drive = (28, 26)[voice]
     return Pedalboard([
         NoiseGate(threshold_db=-60, ratio=6, attack_ms=1, release_ms=80),
         HighpassFilter(110),              # keep the low end tight before gain
@@ -99,11 +100,84 @@ def amp_board(cab_ir: Path, sr: int, voice: int = 0):
         Distortion(drive_db=drive),       # preamp stage 1
         LowpassFilter(7500),              # coupling-cap / interstage roll-off
         Gain(-8),
-        Distortion(drive_db=10),          # preamp stage 2
+        Distortion(drive_db=15),          # preamp stage 2
         LowShelfFilter(140, 2.5),         # tone stack: bass up
-        PeakFilter(480, -4.5, 1.0),       # mids scooped a little
-        PeakFilter(2600, 2.5, 1.2),       # presence
+        PeakFilter(480, -2, 1.0),         # mids only lightly scooped
+        PeakFilter(1700, 3, 1.0),         # upper-mid crunch
+        PeakFilter(2800, 3.5, 1.2),       # presence / pick attack
         Convolution(str(cab_ir), 1.0),    # speaker cabinet + microphone
         HighpassFilter(75),
         LowpassFilter(10500),
+    ])
+
+
+# ------------------------------------------------------------ lead guitar
+
+LEAD_TRANSPOSE = -12   # the synth line sits an octave above the guitar's range
+
+
+def lead_expression(events, tpb, seed=11, bend_range_cents=200):
+    """Add what a lead player does with the fretting hand, as pitch-bend data.
+
+    - Held notes (a quarter or longer) get finger vibrato that fades in after
+      the attack, about 5.5 Hz and +/-30 cents, slightly irregular.
+    - Long notes (a half note or longer) are bent up into pitch from a
+      semitone below over ~90 ms, the classic rock "scoop".
+    - The part moves down an octave, into the guitar's range.
+    Expects a monophonic part, which the lead staff is.
+    """
+    import random
+    rng = random.Random(seed)
+    sec_per_tick = 60.0 / 144 / tpb
+    per = lambda cents: int(max(-8192, min(8191, cents / bend_range_cents * 8192)))
+
+    def bend(t, cents):
+        return [t, mido.Message("pitchwheel", pitch=per(cents), channel=0)]
+
+    notes = pair_notes(events)
+    out = []
+    for t, m in events:
+        if m.type in ("note_on", "note_off"):
+            out.append([t, m.copy(note=m.note + LEAD_TRANSPOSE, channel=0)])
+        elif not m.is_meta and hasattr(m, "channel"):
+            out.append([t, m.copy(channel=0)])
+        else:
+            out.append([t, m])
+    for s, e, n, v in notes:
+        length = e - s
+        out.append(bend(max(0, s - 1), 0))
+        t0 = s
+        if length >= 2 * tpb:
+            ticks = max(1, int(0.09 / sec_per_tick))
+            for k in range(0, ticks + 1, 8):
+                out.append(bend(s + k, -100 * (1 - k / ticks) ** 2))
+            t0 = s + ticks
+        if length >= tpb:
+            start = t0 + int(0.15 / sec_per_tick)
+            rate = 5.5 + rng.uniform(-0.4, 0.4)
+            depth = 30 + rng.uniform(-8, 8)
+            for k in range(start, e, 10):
+                secs = (k - start) * sec_per_tick
+                fade = min(1.0, secs / 0.35)
+                out.append(bend(k, depth * fade * np.sin(2 * np.pi * rate * secs)))
+        out.append(bend(e, 0))
+    return out
+
+
+def lead_board(cab_ir: Path):
+    """Singing lead tone: more gain and mids than the rhythm amp, then the cab."""
+    return Pedalboard([
+        NoiseGate(threshold_db=-60, ratio=4, attack_ms=1, release_ms=150),
+        HighpassFilter(160),
+        PeakFilter(900, 8, 0.8),          # lead boost: fat mids, sustain
+        Gain(20),
+        Distortion(drive_db=28),
+        LowpassFilter(7000),
+        Gain(-8),
+        Distortion(drive_db=14),
+        PeakFilter(500, -2, 1.0),
+        PeakFilter(2400, 3, 1.2),
+        Convolution(str(cab_ir), 1.0),
+        HighpassFilter(120),
+        LowpassFilter(9500),
     ])

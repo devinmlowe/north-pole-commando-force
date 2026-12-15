@@ -3,8 +3,8 @@
 This pipeline turns the theme MIDI that LilyPond writes into a band recording
 made from sampled instruments: a real guitar through an amp and cabinet
 model, a real bass, a real
-drum kit, and real sleigh bells, plus two synth parts played by the Surge XT
-synthesizer. It replaces the
+drum kit, and real sleigh bells. The lead line is a lead guitar; the arp is
+played by the Surge XT synthesizer. It replaces the
 General MIDI sound of the FluidSynth render (`build/npcf-theme-band.m4a`) for
 anything a person will listen to. The game itself still ships the 16-bit
 arrangement (SPEC.md §6); this render is the "real version".
@@ -76,7 +76,16 @@ npcf-theme.ly --lilypond--> build/npcf-theme.midi
    hard left and right, the right side 11 ms late. That is the standard rock
    double-track and makes power chords sound wide and heavy. The amped stems are
    kept as `guitar_l-amp.wav` / `guitar_r-amp.wav` in the work folder.
-4. **Synths.** The lead and arp play through Surge XT factory patches
+4. **Lead guitar** (`guitar.py`: `lead_expression`, `lead_board`). The lead
+   line plays on the same DI guitar, an octave below the written synth line so
+   it sits in the guitar's range. Expression goes in as pitch-bend data: held
+   notes (a quarter or longer) get finger vibrato that fades in after the
+   attack (about 5.5 Hz, +/-30 cents, varied per note), and notes a half or
+   longer are bent up into pitch from a semitone below. The lead amp has more
+   gain and a mid boost for sustain, then its own cabinet IR
+   (`Bestplugins.wav`), dotted-eighth delay and reverb, centred.
+   `--lead synth` puts the Surge XT synth lead back.
+5. **Synths.** The arp (and the lead with `--lead synth`) play through Surge XT factory patches
    (defaults: `Leads/Classic Lead 1` and `Plucks/The 1980s`, set in
    `SURGE_PATCHES`). `surge.py` hosts the VST3 with pedalboard and loads a patch
    by writing the plugin state: a Surge `.fxp` is a 60-byte VST2 header plus
@@ -88,7 +97,7 @@ npcf-theme.ly --lilypond--> build/npcf-theme.midi
    scaled to a fixed peak before the mix. If Surge XT is missing, or with
    `--no-surge`, the parts fall back to the sample-free SFZ synths in `sfz/`
    (sfizz oscillators with unison detune, filter envelopes and vibrato).
-5. **Mix.** Each stem has a pedalboard chain in `mix()`. The script prints each
+6. **Mix.** Each stem has a pedalboard chain in `mix()`. The script prints each
    stem's RMS level after its chain; use that to balance levels before you
    trust your ears. The master bus is a gentle compressor and a -1 dBFS limiter,
    then peak normalisation and trailing-silence trim.
@@ -108,7 +117,7 @@ libraries live in `$NPCF_INSTRUMENTS` (default `~/Music/npcf-instruments`).
 | mido 1.3.3 | MIDI file read/write | MIT | github.com/mido/mido |
 | numpy | Audio arrays | BSD-3-Clause | numpy.org |
 | FreePats Electric Guitar FSBS direct | Clean DI guitar (Fender), into the amp model | CC0-1.0 | github.com/freepats/electric-guitar-FSBS-direct |
-| David Fau Casquel, "Impulse Responses" (`Axhom.wav` left, `Bestplugins2.wav` right) | Guitar cabinet IRs | **CC BY 3.0, credit required** | archive.org/details/ImpulseResponses (musical-artifacts.com/artifacts/156) |
+| David Fau Casquel, "Impulse Responses" (`Axhom.wav` rhythm left, `Bestplugins2.wav` rhythm right, `Bestplugins.wav` lead) | Guitar cabinet IRs | **CC BY 3.0, credit required** | archive.org/details/ImpulseResponses (musical-artifacts.com/artifacts/156) |
 | Karoryfer Growlybass (dirty mapping) | Electric bass (Squier Jazz) | CC0-1.0 | github.com/sfzinstruments/karoryfer.growlybass |
 | Karoryfer Big Rusty Drums (02-basic) | Rock drum kit | CC0-1.0 | github.com/sfzinstruments/karoryfer.big-rusty-drums |
 | VSCO 2 Community Edition (sleigh bells only) | Sleigh bells | CC0-1.0 | github.com/sgossner/VSCO-2-CE |
@@ -174,8 +183,9 @@ the game credits or a video description:
   `.fxp`. Make a winner the default in `SURGE_PATCHES`. To design your own,
   open the Surge XT app or plugin, save the patch as `.fxp` into
   `music/realband/patches/`, and pass its path.
-- **Change the guitar tone:** gain, mids and voicing are in `amp_board()` in
-  `guitar.py`; try another cabinet by pointing `CAB_IRS` in `render.py` at a
+- **Change the guitar tone:** rhythm gain, mids and voicing are in
+  `amp_board()` in `guitar.py`, the lead tone in `lead_board()`, and the lead's
+  vibrato and bends in `lead_expression()`; try another cabinet by pointing `CAB_IRS` in `render.py` at a
   different IR (record its license here). Palm-mute feel is `MUTE_OPCODES`
   (lower `cutoff` = darker, shorter `ampeg_decay` = tighter chug); which notes
   are muted is `split_articulations()`.
