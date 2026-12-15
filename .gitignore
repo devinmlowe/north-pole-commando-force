@@ -4,3 +4,4 @@ music/build/*.work/
 __pycache__/
 music/build/*-alt.*
 music/build/*-alt.work/
+music/reference-material/
