@@ -34,3 +34,21 @@ and puts the vocal out of key with the band. Phrases that climb above F5 are sun
 an octave down (`--top`), because the model otherwise drops single high notes.
 
 Measured against the score: 115 of 120 notes within half a semitone.
+
+## Male rock retry
+
+Second take, after the request for a male rock tenor:
+
+- `npcf-theme-soulx-male-mix.mp3` — male vocal over the band render
+- `npcf-theme-soulx-male-vocal-only.mp3` — the male vocal stem
+
+Same target and settings; only the reference changed. The reference is ten seconds
+of the male OpenUtau take (Aurelian voicebank with overdrive grit, see the
+`vocals/openutau` branch), cut and described by `music/tools/soulx_prompt.py`.
+No recording of any real singer was used. 116 of 119 scored notes within half a
+semitone ("cornelius" comes out unvoiced on one note, "christmas" in the tag is
+sharp).
+
+**Still not cleared for release.** The Aurelian voicebank ships with no terms of
+use, so its output cannot be assumed usable as a reference in a shipped game. A
+release cut needs a reference recording we own.
