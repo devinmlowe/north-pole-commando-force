@@ -136,3 +136,70 @@ Knobs that remain if no human recording is available:
 - humanise the score in `soulx_meta.py`: move note starts off the grid, shorten
   notes, add rests for breaths, split long notes into a scoop plus the target pitch;
 - mix: double-track, compress, slap delay, group shouts on the chant.
+
+## 8. Kid-shout chant layer — verified workflow + open caveats (2026-12)
+
+What the shout pipeline actually settled on after the eval loops. The chant
+("NORTH POLE! COMMANDO FORCE!") is a *layer*, never part of the lead singer's
+score control; the lead may sing the line as written OR leave it to this layer.
+
+**Pipeline that works end-to-end (human takes):**
+
+1. Record raw takes with `music/tools/recorder.py` (stdlib, one file:
+   serves one page on a free LAN port, PUT `/save/<name>.webm`). Serve and open
+   over **http://localhost:<port>** — `getUserMedia` needs a secure context, so
+   the LAN IP alone throws "undefined is not an object" in Safari. Each tap
+   saves server-side immediately even when the client-side list looks empty.
+2. Decode webm→48k mono wav (`ffmpeg -ac 1 -ar 48000`), then large-v3 Whisper
+   with `word_timestamps=True`. Keep its per-word spans — they drive step 4.
+3. Mix balance that survived listening tests: band −2.5 dB, lead vocal as-is,
+   chant bus +4 dB, all through one `sox -m`, `-V2` lame for transient headroom.
+   Chant bus FX: highpass 200 + short bright plate (`reverb 18 12`).
+4. Grid placement. The chant grid lives in
+   `/tmp/mel-targets/target-melody-full.json` segments `vocal_19850_22233` /
+   `vocal_39850_42233` (sections start at song t=19.85 s / 39.85 s).
+
+**Two placement modes, ranked by intelligibility:**
+
+- *Per-word quantize* (best alignment): slice each take at its Whisper word
+  stamps, tempo-fit each chunk (`sox tempo -s`) onto its slot, sum takes.
+  All layers hit sample-identical onsets. Working slots, relative to section
+  onset: north +0.00 s, pole +0.40 s, commando +0.82 s, force +1.65 s.
+  Reference implementation: `/tmp/npfc-eval/v11e_perword.py` — copy into
+  `music/tools/voiceblend/` before it ages out of /tmp.
+- *Whole-phrase warp*: stretch one full take across the whole phrase span.
+  Natural internal rhythm but layers drift against each other (see caveat).
+
+**Verified pitfalls (do not relearn these):**
+
+- The grid JSON interleaves `<SP>` tokens in text/duration/pitch — parse them
+  or every word lands one token late ("commando force!" sounds off-grid).
+  This bit three consecutive mixes.
+- Layered whole-phrase takes always offset from each other: each take sings
+  words at different internal speeds, so envelope cross-correlation shift
+  (measured ±20 ms) cannot fix it. Only per-word slicing quantizes properly.
+- Stacking ≥3 takes costs literal intelligibility (ASR reads gang stacks as
+  barks). 2 stacked takes = width with diction.
+- Zero-shot TTS clones (Chatterbox/SoulX CUDA) reproduce prompt-word content
+  bleed ("Peek-a-doodle-doo") when prompted with real kid bursts: timbre
+  transfers, words don't. Score-control shouts plateaued at "adult choir".
+  Conclusion: synthetic shouting from adult references is a dead end; mine or
+  record real kids only.
+
+**Open caveats (unresolved, next session):**
+
+- Source-sample quality is the remaining bottleneck — not the pipeline.
+  Promising next steps: cleaner isolated-kid source recordings, or mining more
+  single-word bursts from long reference videos (the spectral-distance miner,
+  `/tmp/npfc-eval/mine_shouts.py`, works: found true kid bursts at t≈183/1539/
+  3078 s of the reference video).
+- FORCE wants ~0.45 s hang after it per the score (`<SP>` 67 @ +1.816 s);
+  current chant clips trim there. Decide whether the hang is sung or shouted.
+- Narrator (action-trailer voiceover): Chatterbox clone over `ref-narrator`
+  prompt, placed in the intro before verse 1 starts at 6.7 s — usable speech is
+  only the first ~6.6 s of the clip (tail is model silence). Not yet
+  A/B'd against the final lead render.
+
+**GPU droplet economics:** H100 box ($4.41/h) renders SoulX segments in
+13–14 s vs 31–60 s CPU — worth it for batch runs, tear down between sessions.
+Chatterbox CUDA install is 10 min (`pip install .` from a fresh clone).
