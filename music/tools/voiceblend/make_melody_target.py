@@ -5,7 +5,7 @@ plus longer phrase-final notes (hang into the trailing rest).
 
 Also emits per-segment targets so individual sections can be re-rendered or
 layered without touching the rest of the song timeline."""
-import json, math, os, sys
+import json, math, os, random, sys
 
 SR_FRAME = 50          # model hop: 480 samples @ 24 kHz
 GLIDE_FRAMES = 1       # ~20 ms smoothing (single frame; 5 ms is sub-frame at 50 fps)
@@ -73,14 +73,30 @@ def build(seg):
             a = (i - (bnd - g // 2)) / g
             sm = 0.5 - 0.5 * math.cos(math.pi * a)  # smoothstep
             f0[i] = math.exp(math.log(p1) * (1 - sm) + math.log(p2) * sm)
-    # vibrato on long notes (>= 0.5 s), ramps in
-    for s, t, p in ev:
-        if p and t - s >= 25:
-            depth = 0.011
-            for i in range(s + 10, t):
-                ph = 2 * math.pi * 5.5 * ((i - s - 10) / SR_FRAME)
-                ramp = min(1.0, (i - s - 10) / 15)
-                f0[i] *= 1 + depth * ramp * math.sin(ph)
+    # vibrato on long notes (>= 0.5 s): slow ramp-in, drifting rate/depth,
+    # random phase — machine-regular vibrato is what reads as "synthesized"
+    for k, (s, t, p) in enumerate(ev):
+        if not p or t - s < 25:
+            continue
+        rng = random.Random(hash((k, s)) & 0xffffffff)
+        rate = rng.uniform(5.0, 6.3)          # Hz, varies per note
+        depth = 0.008 * rng.uniform(0.7, 1.3) # and varies in size
+        phase = rng.uniform(0, 2 * math.pi)
+        delay = rng.randint(8, 18)            # starts between 160-360 ms
+        ramp_n = max(20, int((t - s) * 0.5))  # full strength ~ halfway into the note
+        for i in range(s + delay, t):
+            n = i - s - delay
+            ph = 2 * math.pi * rate * (n / SR_FRAME) + phase
+            wob = 1 + 0.15 * math.sin(0.7 * ph)   # gentle wobble of the rate itself
+            ramp = min(1.0, n / ramp_n) ** 1.5
+            f0[i] *= 1 + depth * ramp * math.sin(ph) * wob
+    # slow micro-drift across the whole take: +-8 cents random walk keeps long
+    # sustained pitches from sounding locked to a grid
+    drift = 0.0
+    for i in range(len(f0)):
+        if f0[i] > 30:
+            drift = 0.995 * drift + random.uniform(-0.35, 0.35)
+            f0[i] *= 2 ** (drift / 1200)
     seg["duration"] = " ".join(f"{d:.3f}" for d in durs)
     seg["f0"] = " ".join(f"{max(v, 30):.2f}" for v in f0)
     return seg
