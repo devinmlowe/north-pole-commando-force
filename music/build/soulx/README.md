@@ -64,3 +64,29 @@ with a reference cut from the matching lowered OpenUtau render:
 - `npcf-theme-soulx-male-low4-*.mp3` — whole song down a fourth to B minor
   (`--transpose -5`, band MIDI lowered for the trial, see the `vocals/openutau`
   branch). 118 of 120; the long high "Force" at 41.7 s drops an octave.
+
+## Reference-voice blend trial (neutral ids)
+
+Five reference voices cloned through the pipeline above, each singing the
+octave-down target. Reference recordings and their identity mapping live in
+the local git-ignored `music/reference-material/` (see its MAPPING file) and
+are not part of this repository.
+
+Takes:
+
+- `../mixout-singles/npcf-theme-ref0N-{mix,vocal-only}.mp3` — one take per
+  reference voice (N = 01..05), band render underneath
+- `npcf-theme-blendcomp-{mix,vocal-only}.mp3` — composite: each phrase sung
+  by a different reference voice, rotated ref01→ref05 then back
+  (`music/tools/voiceblend/make_blend_targets.py` splits the target score;
+  segment renders summed on the song timeline)
+- `npcf-theme-layered-mix.mp3` — all five voices stacked as gang vocals
+
+Not cleared for release until the source-recording terms for every reference
+voice are reviewed; kept out of the repo by design.
+
+Reproduce a single-voice render:
+
+```sh
+~/.cache/npcf-vocals/SoulX-Singer/.venv/bin/python -m cli.inference ...   # see music/reference-voice-playbook-soulx.md section 4
+```
