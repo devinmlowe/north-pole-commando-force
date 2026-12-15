@@ -52,6 +52,7 @@ SLEIGH_KEY = 54
 CAB_IRS = {"guitar_l": LIB / "ir/dfc/Axhom.wav", "guitar_r": LIB / "ir/dfc/Bestplugins2.wav"}
 LEAD_IR = LIB / "ir/dfc/Bestplugins.wav"
 LEAD_MODE = "guitar"   # or "synth" (Surge XT); set by --lead
+LEAD_HARMONY = True    # lead guitar doubled a sixth up; --no-harmony turns it off
 GUITAR_SIDES = {"guitar_l": dict(seed=2, voice=0), "guitar_r": dict(seed=3, voice=1)}
 
 
@@ -179,6 +180,14 @@ def prepare_midi(src, outdir):
         p = outdir / "lead_gtr.mid"
         write_part(conductor, events, tpb, p)
         paths["lead_gtr"] = p
+        if LEAD_HARMONY:
+            # Second guitarist: same line a diatonic sixth up, own timing and vibrato.
+            harm = guitar.harmony_part(by_name[name])
+            events = guitar.lead_expression(humanize(harm, tpb, seed=21, jitter_ms=6, vel_spread=5),
+                                            tpb, seed=22)
+            p = outdir / "lead_harm.mid"
+            write_part(conductor, events, tpb, p)
+            paths["lead_harm"] = p
     for part, (name, kw) in parts.items():
         events = humanize(by_name[name], tpb, **kw)
         if part not in ("drums",):
@@ -213,6 +222,7 @@ def render_stems(midis, outdir, surge_patches):
         sfz[f"{side}_open"] = sfz["guitar_di"]
         sfz[f"{side}_mute"] = mute
     sfz["lead_gtr"] = sfz["guitar_di"]
+    sfz["lead_harm"] = guitar.write_lead_sfz(sfz["guitar_di"], outdir / "npcf-guitar-lead-high.sfz")
     stems = {}
     for part, mid in midis.items():
         wav = outdir / f"{part}.wav"
@@ -278,7 +288,10 @@ def mix(stems, out_wav):
                              Gain(-3)]), 0.0),
         "lead_gtr": (Pedalboard([Delay(delay_seconds=eighth * 1.5, feedback=0.3, mix=0.2),
                                  Reverb(room_size=0.5, damping=0.5, wet_level=0.18, dry_level=0.9),
-                                 Gain(-4)]), 0.0),
+                                 Gain(-4)]), -0.2),
+        "lead_harm": (Pedalboard([Delay(delay_seconds=eighth * 1.5, feedback=0.3, mix=0.2),
+                                  Reverb(room_size=0.5, damping=0.5, wet_level=0.18, dry_level=0.9),
+                                  Gain(-6)]), 0.25),
         "arp": (Pedalboard([HighpassFilter(220), Delay(delay_seconds=eighth, feedback=0.2, mix=0.15),
                             Reverb(room_size=0.4, wet_level=0.12, dry_level=0.9), Gain(-9)]), 0.3),
     }
@@ -300,15 +313,18 @@ def mix(stems, out_wav):
         amped[side] = np.vstack([out[0], out[0]])
         with AudioFile(str(Path(out_wav).with_suffix(".work") / f"{side}-amp.wav"), "w", SR, 2) as f:
             f.write(amped[side])  # amped guitar stem, for solo listening
-    if "lead_gtr" in stems:
-        di = load(stems.pop("lead_gtr")).mean(axis=0, keepdims=True)
+    for lead in ("lead_gtr", "lead_harm"):
+        if lead not in stems:
+            continue
+        di = load(stems.pop(lead)).mean(axis=0, keepdims=True)
         di *= 0.5 / max(1e-9, float(np.abs(di).max()))
-        out = guitar.lead_board(cab_ir(LEAD_IR, outdir=Path(out_wav).with_suffix(".work")))(di, SR)
+        ir = LEAD_IR if lead == "lead_gtr" else CAB_IRS["guitar_r"]
+        out = guitar.lead_board(cab_ir(ir, outdir=Path(out_wav).with_suffix(".work")))(di, SR)
         active = out[0][np.abs(out[0]) > 1e-3]
         out *= 0.12 / max(1e-9, float(np.sqrt(np.mean(active ** 2))))  # level while playing
-        amped["lead_gtr"] = np.vstack([out[0], out[0]])
-        with AudioFile(str(Path(out_wav).with_suffix(".work") / "lead_gtr-amp.wav"), "w", SR, 2) as f:
-            f.write(amped["lead_gtr"])
+        amped[lead] = np.vstack([out[0], out[0]])
+        with AudioFile(str(Path(out_wav).with_suffix(".work") / f"{lead}-amp.wav"), "w", SR, 2) as f:
+            f.write(amped[lead])
     for part, path in list(stems.items()) + list(amped.items()):
         board, p = chains[part]
         a = load(path) if isinstance(path, Path) else path
@@ -346,9 +362,12 @@ def main():
                     help="use the built-in SFZ synths for lead and arp instead of Surge XT")
     ap.add_argument("--lead", choices=("guitar", "synth"), default="guitar",
                     help="play the lead line on lead guitar (default) or on the Surge XT synth")
+    ap.add_argument("--no-harmony", action="store_true",
+                    help="lead guitar alone, without the second guitar a sixth up")
     args = ap.parse_args()
-    global LEAD_MODE
+    global LEAD_MODE, LEAD_HARMONY
     LEAD_MODE = args.lead
+    LEAD_HARMONY = not args.no_harmony
     surge_patches = {}
     if not args.no_surge:
         if SURGE.exists():

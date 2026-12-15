@@ -85,6 +85,14 @@ npcf-theme.ly --lilypond--> build/npcf-theme.midi
    gain and a mid boost for sustain, then its own cabinet IR
    (`Bestplugins.wav`), dotted-eighth delay and reverb, centred.
    `--lead synth` puts the Surge XT synth lead back.
+   **Twin-guitar harmony:** a second lead guitar plays the line a diatonic
+   sixth higher (`harmony_part`, `sixth_above` in `guitar.py`): a minor or major
+   sixth, whichever stays in E minor, the way twin-lead bands harmonise. The
+   tag's chromatic G# takes the sixth that lands in key (E). It has its own
+   timing, vibrato, amp pass and cabinet IR, sits slightly right of the main
+   lead (which moves slightly left) and 2 dB under it. The DI samples stop at
+   D6, so the harmony uses a copy of the instrument whose top zone stretches to
+   G6 (`write_lead_sfz`). `--no-harmony` turns it off.
 5. **Synths.** The arp (and the lead with `--lead synth`) play through Surge XT factory patches
    (defaults: `Leads/Classic Lead 1` and `Plucks/The 1980s`, set in
    `SURGE_PATCHES`). `surge.py` hosts the VST3 with pedalboard and loads a patch

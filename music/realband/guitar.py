@@ -25,6 +25,15 @@ MUTE_OPCODES = """
 MUTE_VELOCITY_DROP = 14     # players dig in less on muted chugs
 
 
+def write_lead_sfz(direct_sfz: Path, out: Path):
+    """DI instrument with the top sample zone stretched from D6 up to G6, so
+    the harmony's highest notes play as true sixths (pitch-shifted by up to
+    five semitones, which distortion hides well)."""
+    text = direct_sfz.read_text().replace("hikey=86", "hikey=91")
+    out.write_text(f"<control> default_path={direct_sfz.parent}/\n" + text)
+    return out
+
+
 def write_mute_sfz(direct_sfz: Path, out: Path):
     """Copy the DI instrument with palm-mute opcodes added to its <global>."""
     text = direct_sfz.read_text()
@@ -181,3 +190,40 @@ def lead_board(cab_ir: Path):
         HighpassFilter(120),
         LowpassFilter(9500),
     ])
+
+
+# ------------------------------------------------------------ harmony guitar
+
+E_MINOR = {4, 6, 7, 9, 11, 0, 2}     # pitch classes of E natural minor
+TOP_SAMPLE_KEY = 91                   # highest key: the DI tops out at 86 (D6);
+                                      # write_lead_sfz stretches it to G6
+
+
+def sixth_above(note, scale=E_MINOR):
+    """Diatonic sixth above `note`: a minor or major sixth, whichever lands
+    in the key (twin-guitar style). A note outside the key takes whichever
+    sixth lands in the key, so the pair stays consonant."""
+    if note % 12 in scale:
+        steps = sorted(scale)
+        i = steps.index(note % 12)
+        target = steps[(i + 5) % 7]
+        return note + (target - note % 12) % 12
+    for interval in (8, 9):
+        if (note + interval) % 12 in scale:
+            return note + interval
+    return note + 9
+
+
+def harmony_part(events):
+    """The lead line moved up a diatonic sixth. A harmony note that would land
+    above the guitar samples' range drops an octave, so there it sits a third
+    below the melody instead (a sixth inverted)."""
+    out = []
+    for t, m in events:
+        if m.type in ("note_on", "note_off"):
+            h = sixth_above(m.note)
+            if h + LEAD_TRANSPOSE > TOP_SAMPLE_KEY:
+                h -= 12
+            m = m.copy(note=h)
+        out.append([t, m])
+    return out
