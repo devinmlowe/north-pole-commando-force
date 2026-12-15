@@ -47,13 +47,17 @@ SURGE_PEAK = {"lead": 0.53, "arp": 0.23}
 DRUM_MAP = {36: 36, 38: 38, 42: 42, 45: 45, 50: 47, 49: 49}
 SLEIGH_KEY = 54
 
+# Cabinet impulse responses for the two double-tracked guitar sides
+# (David Fau Casquel, CC BY 3.0: credit required, see PLAYBOOK.md).
+CAB_IRS = {"guitar_l": LIB / "ir/dfc/Axhom.wav", "guitar_r": LIB / "ir/dfc/Bestplugins2.wav"}
+GUITAR_SIDES = {"guitar_l": dict(seed=2, voice=0), "guitar_r": dict(seed=3, voice=1)}
+
 
 def sfz_paths():
     return {
         "lead": HERE / "sfz/npcf-lead.sfz",
         "arp": HERE / "sfz/npcf-arp.sfz",
-        "guitar_l": LIB / "electric-guitar-FSBS-dist1/EGuitarFSBS-dist1 bridge 20220911.sfz",
-        "guitar_r": LIB / "electric-guitar-FSBS-dist2/EGuitarFSBS-dist2 bridge 20220911.sfz",
+        "guitar_di": LIB / "electric-guitar-FSBS-direct/EGuitarFSBS-direct bridge 20220911.sfz",
         "bass": LIB / "karoryfer.growlybass/growlybass_dirty.sfz",
         "drums": LIB / "karoryfer.big-rusty-drums/Programs/02-basic.sfz",
         "sleigh": None,  # generated from sfz/npcf-sleighbells.sfz.in
@@ -147,8 +151,6 @@ def prepare_midi(src, outdir):
             by_name[names[0]] = to_abs(tr)
     parts = {
         "lead": ("lead 2 (sawtooth)", dict(seed=1, jitter_ms=6, vel_spread=5)),
-        "guitar_l": ("distorted guitar", dict(seed=2, jitter_ms=5, vel_spread=4)),
-        "guitar_r": ("distorted guitar", dict(seed=3, jitter_ms=5, vel_spread=4)),
         "bass": ("electric bass (pick)", dict(seed=4, jitter_ms=4, vel_spread=6)),
         "arp": ("lead 1 (square)", dict(seed=5, jitter_ms=3, vel_spread=8)),
         "drums": ("drums", dict(seed=6, jitter_ms=3, vel_spread=6, vel_fn=drum_velocity(tpb),
@@ -157,6 +159,18 @@ def prepare_midi(src, outdir):
                                  keep={SLEIGH_KEY}, channel=0)),
     }
     paths = {}
+    # Guitar: split into open and palm-muted notes, per double-tracked side.
+    import guitar
+    gtr = by_name["distorted guitar"]
+    meta = [[t, m] for t, m in gtr if m.type not in ("note_on", "note_off")]
+    open_ev, mute_ev = guitar.split_articulations(gtr, tpb)
+    for side, cfg in GUITAR_SIDES.items():
+        for art, ev in (("open", open_ev), ("mute", mute_ev)):
+            events = humanize(sorted(meta + ev, key=lambda e: e[0]), tpb, seed=cfg["seed"] * 10 + len(art),
+                              jitter_ms=5, vel_spread=4, channel=0)
+            p = outdir / f"{side}_{art}.mid"
+            write_part(conductor, events, tpb, p)
+            paths[f"{side}_{art}"] = p
     for part, (name, kw) in parts.items():
         events = humanize(by_name[name], tpb, **kw)
         if part not in ("drums",):
@@ -185,6 +199,11 @@ def render_stems(midis, outdir, surge_patches):
     sleigh.write_text((HERE / "sfz/npcf-sleighbells.sfz.in").read_text()
                       .replace("@VSCO@", str(LIB / "VSCO-2-CE")))
     sfz["sleigh"] = sleigh
+    import guitar
+    mute = guitar.write_mute_sfz(sfz["guitar_di"], outdir / "npcf-guitar-palm-mute.sfz")
+    for side in GUITAR_SIDES:
+        sfz[f"{side}_open"] = sfz["guitar_di"]
+        sfz[f"{side}_mute"] = mute
     stems = {}
     for part, mid in midis.items():
         wav = outdir / f"{part}.wav"
@@ -224,6 +243,14 @@ def shift(a, ms):
     return np.pad(a, ((0, 0), (n, 0)))[:, :a.shape[1]]
 
 
+def cab_ir(path, outdir):
+    """Cabinet IR as 48 kHz mono, so the convolution runs at the render rate."""
+    out = outdir / f"ir-{path.stem}-48k.wav"
+    if not out.exists():
+        subprocess.run(["sox", str(path), "-r", str(SR), str(out), "remix", "1"], check=True)
+    return out
+
+
 def mix(stems, out_wav):
     eighth = BEAT / 2
     chains = {
@@ -234,10 +261,8 @@ def mix(stems, out_wav):
                                Reverb(room_size=0.3, wet_level=0.15, dry_level=0.9)]), 0.35),
         "bass": (Pedalboard([HighpassFilter(35), LowpassFilter(5000), Compressor(-20, 4, 5, 100),
                              Gain(4)]), 0.0),
-        "guitar_l": (Pedalboard([HighpassFilter(90), PeakFilter(450, -3.5, 1.2),
-                                 HighShelfFilter(6500, -4), LowpassFilter(9000), Gain(-3)]), -0.85),
-        "guitar_r": (Pedalboard([HighpassFilter(90), PeakFilter(450, -3.5, 1.2),
-                                 HighShelfFilter(5000, -6), LowpassFilter(8000), Gain(-4)]), 0.85),
+        "guitar_l": (Pedalboard([HighpassFilter(80), Gain(-5)]), -0.85),
+        "guitar_r": (Pedalboard([HighpassFilter(80), Gain(-5)]), 0.85),
         "lead": (Pedalboard([HighpassFilter(150), Chorus(rate_hz=0.6, depth=0.15, mix=0.25),
                              Delay(delay_seconds=eighth * 1.5, feedback=0.28, mix=0.18),
                              Reverb(room_size=0.55, damping=0.5, wet_level=0.2, dry_level=0.9),
@@ -247,9 +272,25 @@ def mix(stems, out_wav):
     }
     offsets = {"guitar_r": 11}  # double-track feel
     audio = {}
-    for part, path in stems.items():
+    stems = dict(stems)
+    import guitar
+    amped = {}
+    for side, cfg in GUITAR_SIDES.items():
+        # Mono DI (open + muted notes summed), like one guitar into one amp.
+        parts = [load(stems.pop(f"{side}_{art}")) for art in ("open", "mute")]
+        di = np.zeros((2, max(x.shape[1] for x in parts)), np.float32)
+        for x in parts:
+            di[:, :x.shape[1]] += x
+        di = di.mean(axis=0, keepdims=True)
+        di *= 0.5 / max(1e-9, float(np.abs(di).max()))
+        out = guitar.amp_board(cab_ir(CAB_IRS[side], outdir=Path(out_wav).with_suffix(".work")), SR, cfg["voice"])(di, SR)
+        out *= 0.086 / max(1e-9, float(np.sqrt(np.mean(out ** 2))))  # same level as the old stems
+        amped[side] = np.vstack([out[0], out[0]])
+        with AudioFile(str(Path(out_wav).with_suffix(".work") / f"{side}-amp.wav"), "w", SR, 2) as f:
+            f.write(amped[side])  # amped guitar stem, for solo listening
+    for part, path in list(stems.items()) + list(amped.items()):
         board, p = chains[part]
-        a = load(path)
+        a = load(path) if isinstance(path, Path) else path
         if part in offsets:
             a = shift(a, offsets[part])
         a = board(a, SR)
@@ -289,7 +330,7 @@ def main():
             surge_patches = {"lead": args.lead_patch, "arp": args.arp_patch}
         else:
             print(f"Surge XT not found at {SURGE}; using the SFZ synths", file=sys.stderr)
-    for need in [SFIZZ] + [p for p in sfz_paths().values() if p]:
+    for need in [SFIZZ] + list(CAB_IRS.values()) + [p for p in sfz_paths().values() if p]:
         if not Path(need).exists():
             sys.exit(f"missing: {need}\nrun music/realband/fetch-instruments.sh first")
     work = Path(args.out + ".work")

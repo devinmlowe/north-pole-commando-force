@@ -1,7 +1,7 @@
 #!/bin/bash
 # Fetch the sample libraries and build sfizz_render for the realistic-band
 # render. Everything lands outside the repo, in $NPCF_INSTRUMENTS
-# (default ~/Music/npcf-instruments), about 1.6 GB. Safe to re-run.
+# (default ~/Music/npcf-instruments), about 1.2 GB. Safe to re-run.
 # Every library is CC0; sfizz is BSD-2-Clause. See PLAYBOOK.md for licenses.
 set -euo pipefail
 LIB="${NPCF_INSTRUMENTS:-$HOME/Music/npcf-instruments}"
@@ -10,8 +10,7 @@ cd "$LIB"
 
 # name|repository|pinned commit
 LIBS="
-electric-guitar-FSBS-dist1|https://github.com/freepats/electric-guitar-FSBS-dist1.git|bbae17f0ad16f5edd7ec22178d181f3e3f6696fa
-electric-guitar-FSBS-dist2|https://github.com/freepats/electric-guitar-FSBS-dist2.git|21261b8bcb02d1cbf52dc02f1b1636df52d4a947
+electric-guitar-FSBS-direct|https://github.com/freepats/electric-guitar-FSBS-direct.git|4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3
 karoryfer.big-rusty-drums|https://github.com/sfzinstruments/karoryfer.big-rusty-drums.git|f07ce00df34a46b6b08375be56fe116cf15782bc
 karoryfer.growlybass|https://github.com/sfzinstruments/karoryfer.growlybass.git|4f483268fc66b5a6d5781d421c0d11b8d08d3fc6
 "
@@ -24,6 +23,17 @@ for row in $LIBS; do
   git -C "$name" -c advice.detachedHead=false checkout --quiet "$rev"
   echo "ok  $name @ ${rev:0:8}"
 done
+
+# Guitar cabinet impulse responses by David Fau Casquel, CC BY 3.0
+# (archive.org/details/ImpulseResponses, mirrored on musical-artifacts.com).
+IR_SHA=269b833b7808392e941dd7042354a44b3623ff51ed20dfe4625f06edefeac42a
+if [ ! -f ir/dfc/Axhom.wav ]; then
+  mkdir -p ir
+  curl -sSL -o ir/dfc.zip https://musical-artifacts.com/artifacts/156/ImpulseResponses.zip
+  echo "$IR_SHA  ir/dfc.zip" | shasum -a 256 -c --quiet
+  unzip -q -o ir/dfc.zip -d ir/dfc
+fi
+echo "ok  cabinet IRs"
 
 # VSCO 2 Community Edition is 2.3 GB; only the sleigh bells are needed.
 if [ ! -d VSCO-2-CE/.git ]; then
