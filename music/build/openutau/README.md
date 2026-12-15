@@ -14,6 +14,33 @@ itself is not in this repo and must not be redistributed on its own.
 
 Measured against the score: 120 of 120 notes within half a semitone.
 
+## Male rock retry (Aurelian)
+
+Second take with a male voice, after the request for a male rock tenor:
+
+- `npcf-theme-openutau-male-mix.mp3` — male vocal over the band render
+- `npcf-theme-openutau-male-vocal-only.mp3` — the male vocal stem
+- `npcf-vox-male.ustx` — the OpenUtau project for this take
+
+Voice: Aurelian Silva for DiffSinger v108 by AlexFloareaVT
+(<https://github.com/AlexFloareaVT/Aurelian_DS>), sung at written pitch (E4 to G#5).
+No free DiffSinger voice with a rock or growl mode was found, and this bank has no
+tension control, so the rasp is added afterwards: a high-passed overdriven copy is
+mixed under the clean vocal (`sox ... highpass 900 overdrive 22 25 lowpass 7000`,
+45% under the clean signal, then a light compressor). 120 of 120 notes within half
+a semitone.
+
+**Not cleared for release.** The voicebank ships with no terms of use at all, so
+commercial or game use needs the author's written permission first. Its
+`character.yaml` also lacks the `subbanks` entry current OpenUtau requires; add
+
+```yaml
+subbanks:
+- {color: '01: Aurelian', prefix: '', suffix: Aurelian, tone_ranges: [C1-B7]}
+```
+
+to the local copy and pass `Aurelian_DS_v108` as the singer id.
+
 ## Reproduce (no desktop app needed)
 
 OpenUtau has no command-line mode, so `music/tools/openutau-host/` is a small

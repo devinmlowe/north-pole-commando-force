@@ -35,6 +35,8 @@ class Program {
         // and run by Pump() on this (main) thread.
         DocManager.Inst.PostOnUIThread = action => uiQueue.Add(action);
         SingerManager.Inst.Initialize();
+        // No sound card needed; the GUI normally installs a real output here.
+        PlaybackManager.Inst.AudioOutput = new OpenUtau.Audio.DummyAudioOutput();
         Console.WriteLine("singers: " + string.Join(", ", SingerManager.Inst.Singers.Keys));
 
         using var doc = JsonDocument.Parse(File.ReadAllText(voxJson));
